@@ -39,8 +39,16 @@ jobs:
       - name: Download data
         run: python scripts/download_data.py --include-current --fixtures
       - name: Restore published predictions
+        id: history
         run: |
-          if git fetch origin site-data; then
+          # 0: la rama existe. 2: todavía no existe. Otro código es un fallo de red: se corta aquí para no
+          # confundirlo con una rama nueva y sobrescribir el historial publicado.
+          code=0
+          git ls-remote --exit-code --heads origin site-data || code=$?
+          if [ "$code" -ne 0 ] && [ "$code" -ne 2 ]; then exit 1; fi
+          echo "branch=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" -eq 0 ]; then
+            git fetch origin site-data
             git show FETCH_HEAD:predictions.csv > site_data/predictions.csv
             # odds.csv no existe en la rama hasta la primera corrida que lo guarda.
             if git cat-file -e FETCH_HEAD:odds.csv; then
@@ -55,7 +63,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git fetch origin site-data; then
+          if [ "${{ steps.history.outputs.branch }}" = "0" ]; then
+            git fetch origin site-data
             git worktree add -B site-data "$RUNNER_TEMP/site-data" FETCH_HEAD
           else
             git worktree add --orphan -b site-data "$RUNNER_TEMP/site-data"
