@@ -7,6 +7,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ## [Unreleased]
 
 ### Added
+- Valor en las cuotas: el sitio muestra la mejor cuota y casa de cada partido, la cuota justa, el valor y la comparación entre casas, y lleva un registro con dinero ficticio de las señales, comparado con la cuota de cierre.
+- Evaluación de las señales de valor (`reports/value.md`): el modelo no aporta información que el mercado no tenga (peso 0 en las 8 temporadas) y las señales no demuestran ganancias.
+- El historial guarda las cuotas de cada casa en el momento de publicar (`odds.csv` en la rama `site-data`).
 - Goles esperados (xG) aproximados con tiros, mezclados con los goles al ajustar el modelo (`reports/xg_metrics.md`). No mejoraron el 1X2, así que el sitio no los usa.
 
 ### Changed

@@ -34,6 +34,7 @@ Resultado 1X2 en 3040 partidos de prueba (temporadas 2018/19 a 2025/26, ventana 
 - Frente al Elo y a LightGBM la ventaja de la combinación es pequeña pero consistente (0.007 de log loss por partido, unas 2,6 y 3,3 veces su error estándar). Frente al mejor modelo individual, Poisson + antigüedad, la ventaja (0.0016) no es estadísticamente firme.
 - El sitio todavía usa Dixon-Coles + antigüedad: casi empatado con Poisson + antigüedad en desarrollo y algo mejor en la prueba final.
 - La mejora más grande vino del peso por antigüedad. La corrección de Dixon-Coles por sí sola no ayudó; LightGBM, aun con hiperparámetros ajustados, no superó al Elo; y la recalibración con temperatura no mejoró la combinación.
+- **¿Hay valor en alguna cuota?** Al mezclar el modelo con el mercado, el mejor peso del modelo es 0 en las 8 temporadas: no aporta nada que la cuota no diga ya. Las señales del sitio comparan casas entre sí; en el pasado dieron +4,9 % ± 4,6 %, casi todo de 2018/19, y hoy casi no aparecen. Detalle en `reports/value.md`.
 - Usar los tiros como goles esperados (xG) aproximados no mejoró el 1X2 (0.9745 contra 0.9739 del modelo de la web), así que no se usa. Detalle en `reports/xg_metrics.md`.
 - En la prueba final (100 partidos de 2026/27, nunca usados para elegir ningún parámetro; con tan pocos partidos, solo orientativa) el orden se mantiene: combinación 1.0197, Dixon-Coles + antigüedad 1.0203, Elo 1.0207, mercado 1.0121.
 - **¿Sirve para apostar? No.** Apostando 1 unidad al resultado donde el modelo ve valor, en los 3040 partidos de prueba el ROI es de −6,4 % a cuotas promedio, −3,5 % con Bet365 y −0,3 % con la mejor cuota de todo el mercado, que casi nunca se consigue. Detalle en `reports/betting.md`.
@@ -52,6 +53,7 @@ python scripts/evaluate_baselines.py  # baselines contra el mercado -> reports/b
 python scripts/evaluate_poisson.py    # modelo de goles de Poisson -> reports/poisson_metrics.md
 python scripts/evaluate_models.py     # todos los modelos, incluido LightGBM -> reports/final_report.md
 python scripts/evaluate_xg.py         # goles esperados con tiros -> reports/xg_metrics.md
+python scripts/evaluate_value.py      # valor en las cuotas -> reports/value.md
 pytest                                # pruebas
 ```
 La prueba final usa la temporada en curso, que se descarga aparte y queda fuera de todo lo anterior:
