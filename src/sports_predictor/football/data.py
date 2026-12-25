@@ -29,7 +29,16 @@ OVER_UNDER_SOURCES = {
     "AvgOver25": ["Avg>2.5", "BbAv>2.5"],
     "AvgUnder25": ["Avg<2.5", "BbAv<2.5"],
 }
-ODDS_COLS = [f"{name}{o}" for name in ODDS_SOURCES for o in "HDA"] + list(OVER_UNDER_SOURCES)
+# Casas con cuotas 1X2 antes del partido, con su nombre según las notas de football-data.co.uk.
+# Cada temporada trae solo algunas. No se incluye Betfair Exchange (BFE): cobra comisión aparte.
+BOOKMAKERS = {
+    "B365": "Bet365", "BF": "Betfair", "BFD": "Betfred", "BMGM": "BetMGM", "BV": "BetVictor", "BW": "Bet&Win",
+    "CL": "Coral", "IW": "Interwetten", "LB": "Ladbrokes", "PP": "Paddy Power", "PS": "Pinnacle",
+    "SKB": "Sky Bet", "VC": "VC Bet", "WH": "William Hill", "1XB": "1xBet",
+}
+# Mejor cuota entre las casas de BOOKMAKERS. Es más realista que Max*, que incluye casas sin identificar.
+BEST_COLS = ["BestH", "BestD", "BestA"]
+ODDS_COLS = [f"{name}{o}" for name in ODDS_SOURCES for o in "HDA"] + list(OVER_UNDER_SOURCES) + BEST_COLS
 
 CLEAN_COLS = ["Season", "Date", "HomeTeam", "AwayTeam"] + RESULT_COLS + STATS_COLS + ODDS_COLS
 
@@ -77,6 +86,10 @@ def load_season(path: Path) -> pd.DataFrame:
     for name, candidates in OVER_UNDER_SOURCES.items():
         source = next((c for c in candidates if c in raw.columns), None)
         df[name] = raw[source] if source else float("nan")
+
+    for o in "HDA":
+        columns = [f"{code}{o}" for code in BOOKMAKERS if {f"{code}H", f"{code}D", f"{code}A"} <= set(raw.columns)]
+        df[f"Best{o}"] = raw[columns].max(axis=1) if columns else float("nan")
 
     _validate(df, path.name)
     # Orden estable: los partidos del mismo día conservan el orden del archivo.

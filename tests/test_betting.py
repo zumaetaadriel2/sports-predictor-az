@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from sports_predictor.betting import flat_bets
+from sports_predictor.betting import best_value, closing_line_value, flat_bets
 
 
 def test_flat_bets_by_hand():
@@ -44,3 +44,14 @@ def test_fair_odds_from_true_probabilities_break_even():
     model = rng.dirichlet([3, 2, 3], size=40000)  # un modelo sin información
     bet, profit = flat_bets(model, 1 / true, outcomes)
     assert profit.mean() == pytest.approx(0.0, abs=0.05)
+
+
+def test_best_value_by_hand():
+    pick, value = best_value([[0.50, 0.27, 0.23], [0.4, 0.3, 0.3]], [[2.2, 3.5, 3.6], [np.nan] * 3])
+    assert pick[0] == 0 and value[0] == pytest.approx(0.10)
+    assert value[1] == -np.inf  # sin cuotas nunca hay valor
+
+
+def test_closing_line_value():
+    # Tomar 2,20 cuando el cierre dice 50 % es un 10 % mejor que la cuota justa; tomar 1,90, un 5 % peor.
+    assert closing_line_value([2.2, 1.9], [0.5, 0.5]) == pytest.approx([0.10, -0.05])
