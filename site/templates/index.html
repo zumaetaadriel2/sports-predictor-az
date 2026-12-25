@@ -19,7 +19,7 @@
 {% block content %}
 <section class="hero">
   <h1>Predicciones de la Premier League</h1>
-  <p>Probabilidades de local, empate y visitante calculadas con un modelo de goles, y comparadas con las que implican las cuotas del mercado. Se actualiza automáticamente tres veces por semana.</p>
+  <p>Probabilidades de local, empate y visitante calculadas con un modelo de goles, y comparadas con las que implican las cuotas del mercado. Se actualiza automáticamente todos los días.</p>
   <p class="meta">Temporada {{ season }} · actualizado el {{ updated }}</p>
 </section>
 
@@ -30,7 +30,7 @@
   <div class="cards">
     {% for m in upcoming %}
     <article class="card">
-      <p class="card-date">{{ m.date }}</p>
+      <p class="card-date">{{ m.date }}{% if m.time %} · {{ m.time }} (hora de Londres){% endif %}</p>
       <h3>{{ m.home }} <span class="vs">vs</span> {{ m.away }}</h3>
       {{ bar(m.model, "Modelo") }}
       {{ bar(m.market, "Mercado") }}
@@ -77,7 +77,7 @@
   <h3>Predicciones publicadas antes de los partidos</h3>
   {% if settled %}
   {% if settled_summary %}
-  <p>En {{ settled_summary.n }} partidos con predicción publicada, el log loss del modelo es {{ settled_summary.model }} y el del mercado {{ settled_summary.market }}.</p>
+  <p>En {{ settled_summary.n }} partidos con predicción publicada, el log loss del modelo es {{ settled_summary.model }} y el del mercado {{ settled_summary.market }}.{% if settled_summary.n < 380 %} Son pocos partidos: la diferencia todavía puede ser azar.{% endif %}</p>
   {% endif %}
   <div class="table-scroll">
     <table>
@@ -90,7 +90,10 @@
     </table>
   </div>
   {% else %}
-  <p class="notice">El registro empieza con la primera actualización automática. Cada predicción se guarda con su fecha de publicación, antes del partido, y no se modifica después.</p>
+  <p class="notice">El registro empieza con la primera actualización automática. Cada predicción se guarda antes del partido, con su hora de publicación, y no se modifica después.</p>
+  {% endif %}
+  {% if n_late %}
+  <p class="muted">No {% if n_late == 1 %}se cuenta 1 predicción que se publicó{% else %}se cuentan {{ n_late }} predicciones que se publicaron{% endif %} con el partido ya empezado, por un retraso de la tarea automática. Desde entonces esos partidos se descartan.</p>
   {% endif %}
 </section>
 

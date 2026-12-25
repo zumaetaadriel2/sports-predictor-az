@@ -1,14 +1,13 @@
 name: Update site
 
 # Baja los datos nuevos, predice los próximos partidos, guarda el historial y publica el sitio.
-# football-data.co.uk publica los próximos partidos los martes y los viernes; se corre esos dos días
-# y el sábado temprano por si el archivo del viernes llega tarde. También se puede lanzar a mano
-# desde la pestaña Actions.
+# Se corre tres veces al día porque GitHub retrasa las tareas programadas varias horas y football-data
+# actualiza los próximos partidos sin hora fija. Un partido ya empezado se descarta, así que repetir la
+# corrida es seguro. También se puede lanzar a mano desde la pestaña Actions.
 # El historial de predicciones vive en la rama site-data, para no hacer commits en develop ni en main.
 on:
   schedule:
-    - cron: "0 15 * * 2,5"
-    - cron: "0 9 * * 6"
+    - cron: "23 4,10,16 * * *"
   workflow_dispatch:
 
 permissions:
@@ -31,6 +30,12 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: pytest
+      # Las temporadas terminadas no cambian: se guardan para no volver a pedirlas en cada corrida.
+      # La temporada en curso y los próximos partidos siempre se bajan de nuevo.
+      - uses: actions/cache@v4
+        with:
+          path: data/raw/E0_*.csv
+          key: raw-${{ hashFiles('scripts/download_data.py') }}
       - name: Download data
         run: python scripts/download_data.py --include-current --fixtures
       - name: Restore published predictions

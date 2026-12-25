@@ -8,7 +8,9 @@ from sports_predictor.football.predict import (
     append_predictions,
     fit_goal_model,
     load_fixtures,
+    not_started,
     predict_fixtures,
+    published_before_kickoff,
     read_history,
     team_strengths,
 )
@@ -30,6 +32,7 @@ def fixtures_for(matches, rows):
     f = matches.iloc[rows][["Date", "HomeTeam", "AwayTeam"]].reset_index(drop=True)
     f["AvgH"], f["AvgD"], f["AvgA"] = 2.0, 3.5, 4.0
     f["AvgOver25"], f["AvgUnder25"] = 1.8, 2.0
+    f["Kickoff"] = f["Date"] + pd.Timedelta(hours=15)
     return f
 
 
@@ -109,3 +112,43 @@ def test_load_fixtures_filters_league_and_parses_dates(tmp_path):
     assert len(fixtures) == 1
     assert fixtures["Date"].iloc[0] == pd.Timestamp("2026-11-07")
     assert fixtures["AvgOver25"].iloc[0] == 1.7
+    assert fixtures["Kickoff"].iloc[0] == pd.Timestamp("2026-11-07 15:00")  # en invierno, Londres es UTC
+
+
+def test_kickoff_uses_london_time_and_tolerates_missing_hours(tmp_path):
+    path = tmp_path / "fixtures.csv"
+    path.write_text("Div,Date,Time,HomeTeam,AwayTeam\nE0,22/08/2026,15:00,A,B\nE0,23/08/2026,,C,D\n", encoding="utf-8")
+    fixtures = load_fixtures(path)
+    assert fixtures["Kickoff"].iloc[0] == pd.Timestamp("2026-08-22 14:00")  # en verano, Londres va una hora por delante
+    assert pd.isna(fixtures["Kickoff"].iloc[1])
+
+
+def test_started_matches_are_rejected():
+    fixtures = pd.DataFrame({
+        "Date": pd.to_datetime(["2026-12-26", "2026-12-26", "2026-12-26", "2026-12-27"]),
+        "Kickoff": pd.to_datetime(["2026-12-26 12:30", "2026-12-26 15:00", None, None]),
+    })
+    assert list(not_started(fixtures, "2026-12-26 12:00")) == [True, True, False, True]
+    assert list(not_started(fixtures, "2026-12-26 12:25")) == [False, True, False, True]  # faltan menos de 10 minutos
+    assert list(not_started(fixtures, "2026-12-26 23:00")) == [False, False, False, True]
+
+
+def test_late_predictions_do_not_count():
+    history = pd.DataFrame({
+        "Date": pd.to_datetime(["2026-12-26", "2026-12-26", "2026-11-20", "2026-11-27"]),
+        "HomeTeam": ["A", "C", "E", "Nott'm Forest"], "AwayTeam": ["B", "D", "F", "Chelsea"],
+        "kickoff_utc": ["2026-12-26T15:00Z", "2026-12-26T15:00Z", None, None],
+        "published_utc": ["2026-12-26T10:00Z", "2026-12-26T15:30Z", None, None],
+    })
+    assert list(published_before_kickoff(history)) == [True, False, True, False]
+
+
+def test_old_history_without_times_can_still_be_read_and_extended(tmp_path):
+    matches = make_matches()
+    model = fit_goal_model(matches, "2020-06-01")
+    old = predict_fixtures(model, fixtures_for(matches, [0]), "2020-06-01").drop(columns=["kickoff_utc", "published_utc"])
+    path = tmp_path / "predictions.csv"
+    old.to_csv(path, index=False)
+    history = append_predictions(read_history(path), predict_fixtures(model, fixtures_for(matches, [1]), "2020-06-08T09:30"))
+    assert list(history.columns) == PREDICTION_COLS
+    assert pd.isna(history["published_utc"].iloc[0]) and history["published_utc"].iloc[1] == "2020-06-08T09:30Z"
