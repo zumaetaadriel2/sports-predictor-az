@@ -19,7 +19,7 @@
 {% block content %}
 <section class="hero">
   <h1>Predicciones de la Premier League</h1>
-  <p>Probabilidades de local, empate y visitante calculadas con un modelo de goles, y comparadas con las que implican las cuotas del mercado. Se actualiza automáticamente tres veces por semana.</p>
+  <p>Probabilidades de local, empate y visitante calculadas con un modelo de goles, y comparadas con las que implican las cuotas del mercado. Se actualiza automáticamente todos los días.</p>
   <p class="meta">Temporada {{ season }} · actualizado el {{ updated }}</p>
 </section>
 
@@ -30,7 +30,7 @@
   <div class="cards">
     {% for m in upcoming %}
     <article class="card">
-      <p class="card-date">{{ m.date }}</p>
+      <p class="card-date">{{ m.date }}{% if m.time %} · {{ m.time }} (hora de Londres){% endif %}</p>
       <h3>{{ m.home }} <span class="vs">vs</span> {{ m.away }}</h3>
       {{ bar(m.model, "Modelo") }}
       {{ bar(m.market, "Mercado") }}
@@ -38,6 +38,20 @@
         <div><dt>Goles esperados</dt><dd>{{ m.goals_home }} – {{ m.goals_away }}</dd></div>
         <div><dt>Más de 2.5 goles</dt><dd>{{ m.over }}{% if m.market_over %} <span class="muted">(mercado {{ m.market_over }})</span>{% endif %}</dd></div>
       </dl>
+      {% if m.books %}
+      <details class="books">
+        <summary>Comparar cuotas por casa</summary>
+        <table>
+          <thead><tr><th>Casa</th><th>Local</th><th>Empate</th><th>Visita</th></tr></thead>
+          <tbody>
+            {% for b in m.books.rows %}
+            <tr><td>{{ b.name }}</td>{% for odd, top in b.odds %}<td{% if top %} class="top"{% endif %}>{{ odd }}</td>{% endfor %}</tr>
+            {% endfor %}
+            <tr class="fair"><td>Cuota justa</td>{% for odd in m.books.fair %}<td>{{ odd }}</td>{% endfor %}</tr>
+          </tbody>
+        </table>
+      </details>
+      {% endif %}
     </article>
     {% endfor %}
   </div>
@@ -61,6 +75,46 @@
 </section>
 
 <section>
+  <h2>Valor en las cuotas</h2>
+  <p>Una cuota tiene valor cuando paga más de lo que debería: <strong>probabilidad × cuota − 1</strong>. Si un resultado tiene 50 % de probabilidad, su cuota justa es 2.00; si una casa paga 2.20, el valor es +10 %.</p>
+  {% if value %}
+  {% set signals = value | selectattr("signal") | list %}
+  {% if signals %}
+  <p class="notice signal">{{ signals | length }} {% if signals | length == 1 %}cuota tiene{% else %}cuotas tienen{% endif %} un valor de {{ threshold }} o más. Es una señal con dinero ficticio, no una recomendación.</p>
+  {% else %}
+  <p class="notice">Ninguna cuota de la próxima jornada llega al {{ threshold }} de valor. La mejor se queda en {{ value[0].value }}: hoy no hay valor.</p>
+  {% endif %}
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Partido</th><th>Mejor opción</th><th>Casa</th><th>Cuota</th><th>Cuota justa</th><th>Valor</th><th>Según solo el modelo</th></tr></thead>
+      <tbody>
+        {% for v in value %}
+        <tr{% if v.signal %} class="highlight"{% endif %}><td>{{ v.match }}</td><td>{{ v.pick }} ({{ v.prob }})</td><td>{{ v.book }}</td><td>{{ v.odds }}</td><td>{{ v.fair }}</td><td>{{ v.value }}</td><td class="muted">{{ v.model }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">Cuotas del momento en que se publicó cada predicción; pueden haber cambiado.</p>
+  {% else %}
+  <p class="notice">Todavía no hay cuotas guardadas para la próxima jornada.</p>
+  {% endif %}
+  <h3>Por qué no basta con creerle al modelo</h3>
+  <p>En las 8 temporadas de prueba no se detectó que el modelo aporte información que la cuota del mercado no tenga ya: al mezclar los dos, el peso elegido para el modelo fue siempre 0. Por eso la probabilidad de esta tabla es la del mercado, corregida, y solo aparece valor cuando una casa paga más que el resto. La última columna muestra qué diría el modelo por su cuenta: cuando ve mucho valor, casi siempre el equivocado es él.</p>
+  <h3>Registro con dinero ficticio</h3>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>1 unidad por señal</th><th>Partidos pasados</th><th>Ganancia media</th><th>En vivo</th><th>Ganancia media</th><th>Contra la cuota de cierre</th></tr></thead>
+      <tbody>
+        {% for s in strategies %}
+        <tr><td>{{ s.label }}</td><td>{{ s.past_n }} apuestas</td><td>{{ s.past_roi }} (± {{ s.past_se }})</td><td>{{ s.n }} apuestas</td><td>{{ s.roi }}{% if s.se != "–" %} (± {{ s.se }}){% endif %}</td><td>{{ s.clv }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">Ninguna de las dos estrategias demuestra ganancias. La de la web sale positiva en el pasado, pero dentro del margen de error (±) y solo gracias a una casa que ya no está en los datos; desde 2020/21 apenas aparecen señales. No incluye impuestos, límites ni cuentas cerradas. No es consejo de apuestas. Detalle en <a href="{{ repo_url }}/blob/develop/reports/value.md">reports/value.md</a>.</p>
+</section>
+
+<section>
   <h2>Cómo le va al modelo esta temporada</h2>
   {% if backtest %}
   <div class="stats">
@@ -77,7 +131,7 @@
   <h3>Predicciones publicadas antes de los partidos</h3>
   {% if settled %}
   {% if settled_summary %}
-  <p>En {{ settled_summary.n }} partidos con predicción publicada, el log loss del modelo es {{ settled_summary.model }} y el del mercado {{ settled_summary.market }}.</p>
+  <p>En {{ settled_summary.n }} partidos con predicción publicada, el log loss del modelo es {{ settled_summary.model }} y el del mercado {{ settled_summary.market }}.{% if settled_summary.n < 380 %} Son pocos partidos: la diferencia todavía puede ser azar.{% endif %}</p>
   {% endif %}
   <div class="table-scroll">
     <table>
@@ -90,7 +144,10 @@
     </table>
   </div>
   {% else %}
-  <p class="notice">El registro empieza con la primera actualización automática. Cada predicción se guarda con su fecha de publicación, antes del partido, y no se modifica después.</p>
+  <p class="notice">El registro empieza con la primera actualización automática. Cada predicción se guarda antes del partido, con su hora de publicación, y no se modifica después.</p>
+  {% endif %}
+  {% if n_late %}
+  <p class="muted">No {% if n_late == 1 %}se cuenta 1 predicción que se publicó{% else %}se cuentan {{ n_late }} predicciones que se publicaron{% endif %} con el partido ya empezado, por un retraso de la tarea automática. Desde entonces esos partidos se descartan.</p>
   {% endif %}
 </section>
 

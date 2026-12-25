@@ -5,10 +5,14 @@ import pytest
 from sports_predictor.football.poisson import walk_forward_expected_goals
 from sports_predictor.football.predict import (
     PREDICTION_COLS,
+    MARKET_TEMPERATURE,
     append_predictions,
+    bookmaker_odds,
     fit_goal_model,
     load_fixtures,
+    not_started,
     predict_fixtures,
+    published_before_kickoff,
     read_history,
     team_strengths,
 )
@@ -30,6 +34,7 @@ def fixtures_for(matches, rows):
     f = matches.iloc[rows][["Date", "HomeTeam", "AwayTeam"]].reset_index(drop=True)
     f["AvgH"], f["AvgD"], f["AvgA"] = 2.0, 3.5, 4.0
     f["AvgOver25"], f["AvgUnder25"] = 1.8, 2.0
+    f["Kickoff"] = f["Date"] + pd.Timedelta(hours=15)
     return f
 
 
@@ -94,7 +99,9 @@ def test_history_never_rewrites_published_predictions(tmp_path):
 
     path = tmp_path / "predictions.csv"
     history.to_csv(path, index=False, date_format="%Y-%m-%d")
-    pd.testing.assert_frame_equal(read_history(path), history, check_dtype=False)
+    # Sin cuotas de casas esas columnas quedan vacías; se comparan como vacío, sin importar su tipo.
+    same = lambda df: df.astype(object).where(df.notna(), None)  # noqa: E731
+    pd.testing.assert_frame_equal(same(read_history(path)), same(history), check_dtype=False)
 
 
 def test_load_fixtures_filters_league_and_parses_dates(tmp_path):
@@ -109,3 +116,85 @@ def test_load_fixtures_filters_league_and_parses_dates(tmp_path):
     assert len(fixtures) == 1
     assert fixtures["Date"].iloc[0] == pd.Timestamp("2026-11-07")
     assert fixtures["AvgOver25"].iloc[0] == 1.7
+    assert fixtures["Kickoff"].iloc[0] == pd.Timestamp("2026-11-07 15:00")  # en invierno, Londres es UTC
+
+
+def test_kickoff_uses_london_time_and_tolerates_missing_hours(tmp_path):
+    path = tmp_path / "fixtures.csv"
+    path.write_text("Div,Date,Time,HomeTeam,AwayTeam\nE0,22/08/2026,15:00,A,B\nE0,23/08/2026,,C,D\n", encoding="utf-8")
+    fixtures = load_fixtures(path)
+    assert fixtures["Kickoff"].iloc[0] == pd.Timestamp("2026-08-22 14:00")  # en verano, Londres va una hora por delante
+    assert pd.isna(fixtures["Kickoff"].iloc[1])
+
+
+def test_started_matches_are_rejected():
+    fixtures = pd.DataFrame({
+        "Date": pd.to_datetime(["2026-12-26", "2026-12-26", "2026-12-26", "2026-12-27"]),
+        "Kickoff": pd.to_datetime(["2026-12-26 12:30", "2026-12-26 15:00", None, None]),
+    })
+    assert list(not_started(fixtures, "2026-12-26 12:00")) == [True, True, False, True]
+    assert list(not_started(fixtures, "2026-12-26 12:25")) == [False, True, False, True]  # faltan menos de 10 minutos
+    assert list(not_started(fixtures, "2026-12-26 23:00")) == [False, False, False, True]
+
+
+def test_late_predictions_do_not_count():
+    history = pd.DataFrame({
+        "Date": pd.to_datetime(["2026-12-26", "2026-12-26", "2026-11-20", "2026-11-27"]),
+        "HomeTeam": ["A", "C", "E", "Nott'm Forest"], "AwayTeam": ["B", "D", "F", "Chelsea"],
+        "kickoff_utc": ["2026-12-26T15:00Z", "2026-12-26T15:00Z", None, None],
+        "published_utc": ["2026-12-26T10:00Z", "2026-12-26T15:30Z", None, None],
+    })
+    assert list(published_before_kickoff(history)) == [True, False, True, False]
+
+
+def test_old_history_without_times_can_still_be_read_and_extended(tmp_path):
+    matches = make_matches()
+    model = fit_goal_model(matches, "2020-06-01")
+    old = predict_fixtures(model, fixtures_for(matches, [0]), "2020-06-01").drop(columns=["kickoff_utc", "published_utc"])
+    path = tmp_path / "predictions.csv"
+    old.to_csv(path, index=False)
+    history = append_predictions(read_history(path), predict_fixtures(model, fixtures_for(matches, [1]), "2020-06-08T09:30"))
+    assert list(history.columns) == PREDICTION_COLS
+    assert pd.isna(history["published_utc"].iloc[0]) and history["published_utc"].iloc[1] == "2020-06-08T09:30Z"
+
+
+def test_value_uses_best_bookmaker_and_marks_signals():
+    matches = make_matches()
+    model = fit_goal_model(matches, "2020-06-01")
+    fixtures = fixtures_for(matches, [0, 1])  # mercado promedio: 2.0 / 3.5 / 4.0
+    fixtures[["B365H", "B365D", "B365A"]] = [[2.05, 3.4, 4.0], [2.0, 3.5, 3.9]]
+    fixtures[["BWH", "BWD", "BWA"]] = [[1.95, 3.6, 4.6], [2.0, 3.4, 3.8]]
+    pred = predict_fixtures(model, fixtures, "2020-06-01T10:00")
+    assert list(pred[["best_home", "best_draw", "best_away"]].iloc[0]) == [2.05, 3.6, 4.6]
+    assert list(pred[["book_home", "book_draw", "book_away"]].iloc[0]) == ["Bet365", "Bet&Win", "Bet&Win"]
+    # Con peso 0 para el modelo, la probabilidad final es la del mercado recalibrada.
+    market = np.array([1 / 2.0, 1 / 3.5, 1 / 4.0]) ** (1 / MARKET_TEMPERATURE)
+    final = pred[["final_home", "final_draw", "final_away"]].to_numpy()
+    assert final[0] == pytest.approx(market / market.sum(), abs=1e-3)
+    assert pred["signal"].iloc[0] == "A"  # 4.60 está muy por encima del promedio de 4.00
+    assert pd.isna(pred["signal"].iloc[1])  # ninguna casa se aparta del resto
+
+
+def test_bookmaker_odds_keeps_only_complete_named_houses():
+    fixtures = fixtures_for(make_matches(), [0, 1])
+    fixtures[["B365H", "B365D", "B365A"]] = [[2.0, 3.4, 4.0], [2.1, np.nan, 3.9]]
+    odds = bookmaker_odds(fixtures, "2020-06-01T10:00")
+    assert len(odds) == 1 and odds["bookmaker"].iloc[0] == "Bet365"
+
+
+def test_without_odds_there_is_no_signal():
+    matches = make_matches()
+    fixtures = fixtures_for(matches, [0])
+    fixtures[["AvgH", "AvgD", "AvgA"]] = np.nan
+    pred = predict_fixtures(fit_goal_model(matches, "2020-06-01"), fixtures, "2020-06-01")
+    assert pd.isna(pred["signal"].iloc[0]) and pd.isna(pred["model_signal"].iloc[0])
+
+
+def test_empty_history_can_be_used(tmp_path):
+    header = tmp_path / "predictions.csv"
+    header.write_text(",".join(PREDICTION_COLS) + "\n", encoding="utf-8")
+    matches = make_matches()
+    for path in (header, tmp_path / "no_existe.csv"):
+        history = read_history(path)
+        assert len(history) == 0 and len(published_before_kickoff(history)) == 0
+        assert len(matches.merge(history[["Date", "HomeTeam", "AwayTeam"]])) == 0  # las fechas son del mismo tipo

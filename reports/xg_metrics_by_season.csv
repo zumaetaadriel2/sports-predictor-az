@@ -1,0 +1,25 @@
+test_season,model,log_loss,log_loss_over25
+2018/19,Dixon-Coles + antigüedad (web),0.90346,0.69697
+2018/19,Dixon-Coles + antigüedad + xG con tiros,0.90584,0.69225
+2018/19,Mercado: promedio,0.89356,0.68457
+2019/20,Dixon-Coles + antigüedad (web),0.97230,0.67009
+2019/20,Dixon-Coles + antigüedad + xG con tiros,0.97230,0.67009
+2019/20,Mercado: promedio,0.97259,0.66501
+2020/21,Dixon-Coles + antigüedad (web),1.01564,0.69665
+2020/21,Dixon-Coles + antigüedad + xG con tiros,1.01564,0.69665
+2020/21,Mercado: promedio,1.00421,0.69103
+2021/22,Dixon-Coles + antigüedad (web),0.95324,0.67917
+2021/22,Dixon-Coles + antigüedad + xG con tiros,0.95548,0.67748
+2021/22,Mercado: promedio,0.93597,0.68148
+2022/23,Dixon-Coles + antigüedad (web),0.99442,0.67593
+2022/23,Dixon-Coles + antigüedad + xG con tiros,0.99442,0.67593
+2022/23,Mercado: promedio,0.96580,0.66924
+2023/24,Dixon-Coles + antigüedad (web),0.93278,0.66808
+2023/24,Dixon-Coles + antigüedad + xG con tiros,0.93278,0.66808
+2023/24,Mercado: promedio,0.90925,0.64772
+2024/25,Dixon-Coles + antigüedad (web),0.99325,0.67956
+2024/25,Dixon-Coles + antigüedad + xG con tiros,0.99325,0.67956
+2024/25,Mercado: promedio,0.97055,0.67736
+2025/26,Dixon-Coles + antigüedad (web),1.02610,0.69111
+2025/26,Dixon-Coles + antigüedad + xG con tiros,1.02610,0.69111
+2025/26,Mercado: promedio,1.01525,0.68730

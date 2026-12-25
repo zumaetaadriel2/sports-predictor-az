@@ -24,7 +24,15 @@
   </ul>
 
   <h2>Cómo se actualiza esta página</h2>
-  <p>Una tarea automática se ejecuta los martes, los viernes y los sábados por la mañana: descarga los resultados nuevos y los próximos partidos, ajusta el modelo con todo lo jugado hasta ese día, guarda las predicciones en un historial y vuelve a publicar la página. El historial queda versionado en la rama <code>site-data</code> del repositorio con la fecha de cada publicación, y lo ya publicado no se modifica.</p>
+  <p>Una tarea automática se ejecuta todos los días: descarga los resultados nuevos y los próximos partidos, ajusta el modelo con todo lo jugado hasta ese día, guarda las predicciones en un historial y vuelve a publicar la página. El historial queda versionado en la rama <code>site-data</code> del repositorio con la hora de cada publicación. Lo ya publicado no se modifica, y los partidos que ya empezaron se descartan.</p>
+
+  <h2>Cómo se calcula el valor de una cuota</h2>
+  <ul>
+    <li><strong>Probabilidad final:</strong> una mezcla del modelo y del mercado, recalibrada. El peso se elige con temporadas pasadas y hoy es 0 para el modelo: no se detecta que aporte información que la cuota del mercado no tenga ya.</li>
+    <li><strong>Mejor cuota:</strong> la más alta entre las casas que identifica football-data.co.uk, sin Betfair Exchange, que cobra comisión aparte.</li>
+    <li><strong>Señal:</strong> valor de 2 % o más. El límite se fijó antes de medir los resultados.</li>
+    <li><strong>Registro:</strong> cada señal y las cuotas de todas las casas se guardan antes del partido. Se compara también con la cuota de cierre, que resume todo lo que se sabía al empezar.</li>
+  </ul>
 
   <h2>Límites</h2>
   <ul>
