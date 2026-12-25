@@ -6,6 +6,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Added
+- Goles esperados (xG) aproximados con tiros, mezclados con los goles al ajustar el modelo (`reports/xg_metrics.md`). No mejoraron el 1X2, así que el sitio no los usa.
+
 ### Changed
 - El sitio se actualiza todos los días, con tres intentos diarios, porque GitHub retrasa las tareas programadas varias horas.
 
