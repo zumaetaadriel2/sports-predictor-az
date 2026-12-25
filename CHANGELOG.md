@@ -6,6 +6,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Added
+- Mercados de goles: valor en más/menos de 2.5 con la cuota de Bet365 y su registro con dinero ficticio, y probabilidad con cuota justa de ambos anotan (la fuente no trae cuotas de ese mercado). Creerle solo al modelo en más/menos de 2.5 perdió un 5.0 % (± 2.9 %) en partidos pasados.
+
 ## [0.4.0] - 2026-12-25
 
 Valor en las cuotas, comparación entre casas y publicación diaria.
