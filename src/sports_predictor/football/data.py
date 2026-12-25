@@ -28,6 +28,13 @@ ODDS_SOURCES = {
 OVER_UNDER_SOURCES = {
     "AvgOver25": ["Avg>2.5", "BbAv>2.5"],
     "AvgUnder25": ["Avg<2.5", "BbAv<2.5"],
+    # Para medir el valor: Bet365 (desde 2019/20), máximo del mercado y promedio de cierre (desde 2019/20).
+    "B365Over25": ["B365>2.5"],
+    "B365Under25": ["B365<2.5"],
+    "MaxOver25": ["Max>2.5", "BbMx>2.5"],
+    "MaxUnder25": ["Max<2.5", "BbMx<2.5"],
+    "AvgCOver25": ["AvgC>2.5"],
+    "AvgCUnder25": ["AvgC<2.5"],
 }
 # Casas con cuotas 1X2 antes del partido, con su nombre según las notas de football-data.co.uk.
 # Cada temporada trae solo algunas. No se incluye Betfair Exchange (BFE): cobra comisión aparte.
