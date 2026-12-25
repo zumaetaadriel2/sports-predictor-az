@@ -24,7 +24,13 @@ MATCH_KEY = ["Date", "HomeTeam", "AwayTeam"]
 PREDICTION_COLS = MATCH_KEY + [
     "published_at", "exp_goals_home", "exp_goals_away", "p_home", "p_draw", "p_away", "p_over25",
     "market_home", "market_draw", "market_away", "market_over25",
+    "kickoff_utc", "published_utc",
 ]
+TIME_FORMAT = "%Y-%m-%dT%H:%MZ"  # horas en UTC
+MIN_LEAD = pd.Timedelta(minutes=10)  # margen entre calcular la predicción y que quede guardada
+# Hasta diciembre de 2026 el historial no guardaba horas. Por la hora de los commits de la rama
+# site-data se sabe que solo esta predicción se publicó con el partido ya empezado.
+LATE_WITHOUT_TIME = {("2026-11-27", "Nott'm Forest", "Chelsea")}
 
 
 def load_fixtures(path: Path, league: str = "E0") -> pd.DataFrame:
@@ -42,7 +48,22 @@ def load_fixtures(path: Path, league: str = "E0") -> pd.DataFrame:
     for name, source in [("AvgH", "AvgH"), ("AvgD", "AvgD"), ("AvgA", "AvgA"),
                          ("AvgOver25", "Avg>2.5"), ("AvgUnder25", "Avg<2.5")]:
         out[name] = raw[source] if source in raw.columns else float("nan")
+    # La hora viene en horario de Londres; se guarda en UTC. Sin hora queda en NaT.
+    time = raw["Time"].astype("string").str.strip() if "Time" in raw.columns else pd.Series(pd.NA, raw.index, "string")
+    local = pd.to_datetime(raw["Date"].str.strip() + " " + time, format="%d/%m/%Y %H:%M", errors="coerce")
+    out["Kickoff"] = local.dt.tz_localize("Europe/London").dt.tz_convert("UTC").dt.tz_localize(None)
     return out.sort_values("Date", kind="stable").reset_index(drop=True)
+
+
+def not_started(fixtures: pd.DataFrame, now) -> pd.Series:
+    """Partidos que todavía se pueden predecir en el momento `now` (UTC, sin zona horaria).
+
+    Si se conoce la hora de inicio, deben faltar más de MIN_LEAD. Si no se conoce, solo se aceptan
+    partidos de días posteriores, porque uno de hoy podría haber empezado ya.
+    """
+    now = pd.Timestamp(now)
+    known = fixtures["Kickoff"].notna()
+    return (known & (fixtures["Kickoff"] > now + MIN_LEAD)) | (~known & (fixtures["Date"] > now.normalize()))
 
 
 def fit_goal_model(matches: pd.DataFrame, as_of, half_life_days: float = HALF_LIFE_DAYS, penalty: float = PENALTY):
@@ -91,7 +112,9 @@ def predict_fixtures(model, fixtures: pd.DataFrame, published_at) -> pd.DataFram
     out["p_over25"] = over_probability(matrices)
     out["market_home"], out["market_draw"], out["market_away"] = market.T
     out["market_over25"] = market_ou[:, 1]
-    numeric = [c for c in PREDICTION_COLS if c not in MATCH_KEY + ["published_at"]]
+    out["kickoff_utc"] = fixtures["Kickoff"].dt.strftime(TIME_FORMAT)
+    out["published_utc"] = pd.Timestamp(published_at).strftime(TIME_FORMAT)
+    numeric = [c for c in PREDICTION_COLS if c not in MATCH_KEY + ["published_at", "kickoff_utc", "published_utc"]]
     out[numeric] = out[numeric].round(4)
     return out[PREDICTION_COLS]
 
@@ -116,7 +139,17 @@ def read_history(path: Path) -> pd.DataFrame:
     """Lee el historial de predicciones publicadas; si no existe, devuelve uno vacío."""
     if not Path(path).exists():
         return pd.DataFrame(columns=PREDICTION_COLS)
-    return pd.read_csv(path, parse_dates=["Date", "published_at"])[PREDICTION_COLS]
+    # reindex: las columnas que se añadieron después quedan vacías en las filas antiguas.
+    return pd.read_csv(path, parse_dates=["Date", "published_at"]).reindex(columns=PREDICTION_COLS)
+
+
+def published_before_kickoff(history: pd.DataFrame) -> pd.Series:
+    """Qué predicciones se publicaron antes de que empezara el partido. Las demás no cuentan como predicción."""
+    published = pd.to_datetime(history["published_utc"], format=TIME_FORMAT)
+    kickoff = pd.to_datetime(history["kickoff_utc"], format=TIME_FORMAT)
+    keys = zip(history["Date"].dt.strftime("%Y-%m-%d"), history["HomeTeam"], history["AwayTeam"])
+    late = pd.Series([key in LATE_WITHOUT_TIME for key in keys], index=history.index, dtype=bool)
+    return ~(late | (published >= kickoff))
 
 
 def append_predictions(history: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
