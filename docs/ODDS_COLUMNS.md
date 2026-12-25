@@ -31,8 +31,8 @@ Número de partidos (de 380) que tienen las tres cuotas. Un 0 significa que la c
 | `BFE` (y cierre) | Betfair Exchange | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 380 | 358–360 |
 | `BFD`, `BMGM`, `BV`, `CL` (y cierre) | Casas nuevas en 2025/26 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 260–380 |
 
-Los significados de `BFD`, `BMGM`, `BV` y `CL` no se verificaron contra las notas oficiales de football-data.co.uk
-(`notes.txt`); como no se usan, quedan sin describir.
+Según las notas oficiales de football-data.co.uk (`notes.txt`): `BFD` es Betfred, `BMGM` BetMGM, `BV` BetVictor y `CL` Coral.
+En 2026/27 aparecen también `PP` (Paddy Power) y `SKB` (Sky Bet; las notas lo llaman `SKH`, pero los archivos traen `SKBH`).
 
 ## Lo que hay que saber
 
@@ -55,7 +55,8 @@ Los significados de `BFD`, `BMGM`, `BV` y `CL` no se verificaron contra las nota
   los partidos (el máximo `Max` también los cubre, pero no es una casa real), así que la comparación contra los modelos usa exactamente los mismos partidos. Pinnacle de cierre se guarda en el
   dataset limpio para usarla como referencia más exigente en las temporadas donde está completa.
 - **El dataset limpio conserva solo:** `B365`, `PS`, `PSC`, `Avg`, `Max` y `AvgC` (tres columnas cada una), más `AvgOver25` y `AvgUnder25`. El resto de casas
-  va y viene entre temporadas y no aporta a la v1.
+  va y viene entre temporadas, así que solo se guarda la mejor cuota entre todas las casas con nombre (`BestH/D/A`) y qué casa la
+  paga (`BestBookH/D/A`), sin Betfair Exchange, que cobra comisión aparte. Se usan para medir el valor de las cuotas.
 - **Cómo se quita el margen:** normalización proporcional. Se toma `1 / cuota` para cada resultado y se divide por la suma de los tres,
   de modo que las probabilidades sumen 1. Es el método más simple; reparte el margen en proporción a cada probabilidad.
   Existen métodos que corrigen el sesgo hacia los favoritos (por ejemplo Shin); quedan fuera de este paso.

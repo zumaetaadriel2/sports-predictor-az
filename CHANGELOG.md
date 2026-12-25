@@ -7,13 +7,17 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ## [Unreleased]
 
 ### Added
-- Goles esperados (xG) aproximados con tiros, mezclados con los goles al ajustar el modelo (`reports/xg_metrics.md`). No mejoraron el 1X2, así que el sitio no los usa.
+- Valor en las cuotas: el sitio muestra la mejor cuota y casa de cada partido, la cuota justa, el valor y la comparación entre casas, y lleva un registro con dinero ficticio de las señales, comparado con la cuota de cierre.
+- Evaluación de las señales de valor (`reports/value.md`): no se detecta que el modelo aporte información que el mercado no tenga (peso 0 en las 8 temporadas) y las señales no demuestran ganancias.
+- El historial guarda las cuotas de cada casa en el momento de publicar (`odds.csv` en la rama `site-data`).
+- Goles esperados (xG) aproximados con tiros, mezclados con los goles al ajustar el modelo (`reports/xg_metrics.md`). No mejoraron el 1X2 y mejoraron muy poco el más/menos de 2.5, así que el sitio no los usa.
 
 ### Changed
 - El sitio se actualiza todos los días, con tres intentos diarios, porque GitHub retrasa las tareas programadas varias horas.
 
 ### Fixed
 - Ya no se publican predicciones de partidos que empezaron: se guarda la hora de inicio y la de publicación, y se descarta lo que llega tarde. La única predicción publicada tarde (27/11/2026) queda fuera de las métricas del sitio.
+- Un fallo de red al leer la rama `site-data` detiene la actualización, en vez de empezar un historial nuevo.
 
 ## [0.3.0] - 2026-11-27
 

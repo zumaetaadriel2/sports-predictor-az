@@ -5,7 +5,9 @@ import pytest
 from sports_predictor.football.poisson import walk_forward_expected_goals
 from sports_predictor.football.predict import (
     PREDICTION_COLS,
+    MARKET_TEMPERATURE,
     append_predictions,
+    bookmaker_odds,
     fit_goal_model,
     load_fixtures,
     not_started,
@@ -97,7 +99,9 @@ def test_history_never_rewrites_published_predictions(tmp_path):
 
     path = tmp_path / "predictions.csv"
     history.to_csv(path, index=False, date_format="%Y-%m-%d")
-    pd.testing.assert_frame_equal(read_history(path), history, check_dtype=False)
+    # Sin cuotas de casas esas columnas quedan vacías; se comparan como vacío, sin importar su tipo.
+    same = lambda df: df.astype(object).where(df.notna(), None)  # noqa: E731
+    pd.testing.assert_frame_equal(same(read_history(path)), same(history), check_dtype=False)
 
 
 def test_load_fixtures_filters_league_and_parses_dates(tmp_path):
@@ -152,3 +156,45 @@ def test_old_history_without_times_can_still_be_read_and_extended(tmp_path):
     history = append_predictions(read_history(path), predict_fixtures(model, fixtures_for(matches, [1]), "2020-06-08T09:30"))
     assert list(history.columns) == PREDICTION_COLS
     assert pd.isna(history["published_utc"].iloc[0]) and history["published_utc"].iloc[1] == "2020-06-08T09:30Z"
+
+
+def test_value_uses_best_bookmaker_and_marks_signals():
+    matches = make_matches()
+    model = fit_goal_model(matches, "2020-06-01")
+    fixtures = fixtures_for(matches, [0, 1])  # mercado promedio: 2.0 / 3.5 / 4.0
+    fixtures[["B365H", "B365D", "B365A"]] = [[2.05, 3.4, 4.0], [2.0, 3.5, 3.9]]
+    fixtures[["BWH", "BWD", "BWA"]] = [[1.95, 3.6, 4.6], [2.0, 3.4, 3.8]]
+    pred = predict_fixtures(model, fixtures, "2020-06-01T10:00")
+    assert list(pred[["best_home", "best_draw", "best_away"]].iloc[0]) == [2.05, 3.6, 4.6]
+    assert list(pred[["book_home", "book_draw", "book_away"]].iloc[0]) == ["Bet365", "Bet&Win", "Bet&Win"]
+    # Con peso 0 para el modelo, la probabilidad final es la del mercado recalibrada.
+    market = np.array([1 / 2.0, 1 / 3.5, 1 / 4.0]) ** (1 / MARKET_TEMPERATURE)
+    final = pred[["final_home", "final_draw", "final_away"]].to_numpy()
+    assert final[0] == pytest.approx(market / market.sum(), abs=1e-3)
+    assert pred["signal"].iloc[0] == "A"  # 4.60 está muy por encima del promedio de 4.00
+    assert pd.isna(pred["signal"].iloc[1])  # ninguna casa se aparta del resto
+
+
+def test_bookmaker_odds_keeps_only_complete_named_houses():
+    fixtures = fixtures_for(make_matches(), [0, 1])
+    fixtures[["B365H", "B365D", "B365A"]] = [[2.0, 3.4, 4.0], [2.1, np.nan, 3.9]]
+    odds = bookmaker_odds(fixtures, "2020-06-01T10:00")
+    assert len(odds) == 1 and odds["bookmaker"].iloc[0] == "Bet365"
+
+
+def test_without_odds_there_is_no_signal():
+    matches = make_matches()
+    fixtures = fixtures_for(matches, [0])
+    fixtures[["AvgH", "AvgD", "AvgA"]] = np.nan
+    pred = predict_fixtures(fit_goal_model(matches, "2020-06-01"), fixtures, "2020-06-01")
+    assert pd.isna(pred["signal"].iloc[0]) and pd.isna(pred["model_signal"].iloc[0])
+
+
+def test_empty_history_can_be_used(tmp_path):
+    header = tmp_path / "predictions.csv"
+    header.write_text(",".join(PREDICTION_COLS) + "\n", encoding="utf-8")
+    matches = make_matches()
+    for path in (header, tmp_path / "no_existe.csv"):
+        history = read_history(path)
+        assert len(history) == 0 and len(published_before_kickoff(history)) == 0
+        assert len(matches.merge(history[["Date", "HomeTeam", "AwayTeam"]])) == 0  # las fechas son del mismo tipo

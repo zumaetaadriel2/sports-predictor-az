@@ -8,6 +8,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from sports_predictor.betting import best_value
+from sports_predictor.ensemble import blend, temperature_scale
+from sports_predictor.football.data import BOOKMAKERS
 from sports_predictor.football.poisson import (
     expected_goals,
     fit_poisson,
@@ -20,12 +23,24 @@ from sports_predictor.odds import implied_probabilities
 
 HALF_LIFE_DAYS = 365.0  # la vida media elegida en las ocho ventanas de reports/final_report.md
 PENALTY = 10.0
+SIGNAL_THRESHOLD = 0.02  # valor mínimo de una cuota para marcarla como señal; fijado antes de evaluarlo
+# Probabilidad final = mezcla de modelo y mercado, recalibrada. Los valores salen de scripts/evaluate_value.py con
+# las temporadas 2016/17 a 2025/26. Con peso 0 decide solo el mercado: no se
+# detectó que el modelo aporte información adicional.
+MODEL_WEIGHT = 0.0
+MARKET_TEMPERATURE = 0.951
 MATCH_KEY = ["Date", "HomeTeam", "AwayTeam"]
 PREDICTION_COLS = MATCH_KEY + [
     "published_at", "exp_goals_home", "exp_goals_away", "p_home", "p_draw", "p_away", "p_over25",
     "market_home", "market_draw", "market_away", "market_over25",
     "kickoff_utc", "published_utc",
+    # Valor en las cuotas: probabilidad final, mejor cuota y casa de cada resultado, y señales (H, D, A o vacío).
+    "final_home", "final_draw", "final_away", "best_home", "best_draw", "best_away",
+    "book_home", "book_draw", "book_away", "signal", "model_signal",
 ]
+TEXT_COLS = ["published_at", "kickoff_utc", "published_utc", "book_home", "book_draw", "book_away", "signal", "model_signal"]
+ODDS_COLS = MATCH_KEY + ["published_utc", "bookmaker", "odds_home", "odds_draw", "odds_away"]
+SIDES = ["home", "draw", "away"]
 TIME_FORMAT = "%Y-%m-%dT%H:%MZ"  # horas en UTC
 MIN_LEAD = pd.Timedelta(minutes=10)  # margen entre calcular la predicción y que quede guardada
 # Hasta diciembre de 2026 el historial no guardaba horas. Por la hora de los commits de la rama
@@ -36,7 +51,7 @@ LATE_WITHOUT_TIME = {("2026-11-27", "Nott'm Forest", "Chelsea")}
 def load_fixtures(path: Path, league: str = "E0") -> pd.DataFrame:
     """Lee el archivo de próximos partidos de football-data.co.uk y deja los de una liga.
 
-    Conserva las cuotas promedio del mercado, si vienen, para comparar con el modelo.
+    Conserva las cuotas promedio del mercado y las de cada casa de BOOKMAKERS que venga en el archivo.
     """
     raw = pd.read_csv(path, encoding="utf-8-sig")
     raw = raw[raw["Div"] == league]
@@ -48,6 +63,10 @@ def load_fixtures(path: Path, league: str = "E0") -> pd.DataFrame:
     for name, source in [("AvgH", "AvgH"), ("AvgD", "AvgD"), ("AvgA", "AvgA"),
                          ("AvgOver25", "Avg>2.5"), ("AvgUnder25", "Avg<2.5")]:
         out[name] = raw[source] if source in raw.columns else float("nan")
+    for code in BOOKMAKERS:
+        if {f"{code}H", f"{code}D", f"{code}A"} <= set(raw.columns):
+            for o in "HDA":
+                out[f"{code}{o}"] = raw[f"{code}{o}"]
     # La hora viene en horario de Londres; se guarda en UTC. Sin hora queda en NaT.
     time = raw["Time"].astype("string").str.strip() if "Time" in raw.columns else pd.Series(pd.NA, raw.index, "string")
     local = pd.to_datetime(raw["Date"].str.strip() + " " + time, format="%d/%m/%Y %H:%M", errors="coerce")
@@ -98,6 +117,39 @@ def _rates(model, home_teams, away_teams):
     return expected_goals(extended, home, away, n + 1)
 
 
+def bookmaker_odds(fixtures: pd.DataFrame, published_at) -> pd.DataFrame:
+    """Cuotas 1X2 de cada casa, una fila por partido y casa. Se omiten las casas sin las tres cuotas."""
+    frames = []
+    for code, name in BOOKMAKERS.items():
+        if f"{code}H" in fixtures.columns:
+            frame = fixtures[MATCH_KEY].copy()
+            frame["published_utc"] = pd.Timestamp(published_at).strftime(TIME_FORMAT)
+            frame["bookmaker"] = name
+            frame[["odds_home", "odds_draw", "odds_away"]] = fixtures[[f"{code}{o}" for o in "HDA"]].to_numpy()
+            frames.append(frame.dropna())
+    if not frames:
+        return pd.DataFrame(columns=ODDS_COLS)
+    return pd.concat(frames, ignore_index=True)[ODDS_COLS]
+
+
+def _add_value(out: pd.DataFrame, fixtures: pd.DataFrame, probs, market, published_at) -> None:
+    """Añade a `out` la probabilidad final, la mejor cuota con su casa y las señales de valor."""
+    final = temperature_scale(blend([probs, market], (MODEL_WEIGHT, 1 - MODEL_WEIGHT)), MARKET_TEMPERATURE)
+    odds = bookmaker_odds(fixtures, published_at)
+    keys = pd.MultiIndex.from_frame(fixtures[MATCH_KEY])
+    best = np.full((len(fixtures), 3), np.nan)
+    for j, side in enumerate(SIDES):
+        out[f"final_{side}"] = final[:, j]
+        # La casa con la cuota más alta; si empatan, la primera en el orden de BOOKMAKERS.
+        top = odds.loc[odds.groupby(MATCH_KEY)[f"odds_{side}"].idxmax()].set_index(MATCH_KEY) if len(odds) else None
+        best[:, j] = np.nan if top is None else top[f"odds_{side}"].reindex(keys).to_numpy(dtype=float)
+        out[f"best_{side}"] = best[:, j]
+        out[f"book_{side}"] = None if top is None else top["bookmaker"].reindex(keys).to_numpy()
+    for column, p in (("signal", final), ("model_signal", probs)):
+        pick, value = best_value(p, best)
+        out[column] = np.where(value >= SIGNAL_THRESHOLD, np.array(list("HDA"))[pick], None)
+
+
 def predict_fixtures(model, fixtures: pd.DataFrame, published_at) -> pd.DataFrame:
     """Probabilidades del modelo y del mercado para cada partido de `fixtures`."""
     rate_home, rate_away = _rates(model, fixtures["HomeTeam"], fixtures["AwayTeam"])
@@ -114,7 +166,8 @@ def predict_fixtures(model, fixtures: pd.DataFrame, published_at) -> pd.DataFram
     out["market_over25"] = market_ou[:, 1]
     out["kickoff_utc"] = fixtures["Kickoff"].dt.strftime(TIME_FORMAT)
     out["published_utc"] = pd.Timestamp(published_at).strftime(TIME_FORMAT)
-    numeric = [c for c in PREDICTION_COLS if c not in MATCH_KEY + ["published_at", "kickoff_utc", "published_utc"]]
+    _add_value(out, fixtures, probs, market, published_at)
+    numeric = [c for c in PREDICTION_COLS if c not in MATCH_KEY + TEXT_COLS]
     out[numeric] = out[numeric].round(4)
     return out[PREDICTION_COLS]
 
@@ -137,10 +190,20 @@ def team_strengths(model, teams) -> pd.DataFrame:
 
 def read_history(path: Path) -> pd.DataFrame:
     """Lee el historial de predicciones publicadas; si no existe, devuelve uno vacío."""
-    if not Path(path).exists():
-        return pd.DataFrame(columns=PREDICTION_COLS)
     # reindex: las columnas que se añadieron después quedan vacías en las filas antiguas.
-    return pd.read_csv(path, parse_dates=["Date", "published_at"]).reindex(columns=PREDICTION_COLS)
+    history = pd.read_csv(path) if Path(path).exists() else pd.DataFrame()
+    history = history.reindex(columns=PREDICTION_COLS)
+    # Conversión explícita: parse_dates deja como texto las columnas de un archivo que solo tiene cabecera.
+    for column in ("Date", "published_at"):
+        history[column] = pd.to_datetime(history[column])
+    return history
+
+
+def read_odds(path: Path) -> pd.DataFrame:
+    """Lee el historial de cuotas por casa; si no existe, devuelve uno vacío."""
+    if not Path(path).exists():
+        return pd.DataFrame(columns=ODDS_COLS)
+    return pd.read_csv(path, parse_dates=["Date"])[ODDS_COLS]
 
 
 def published_before_kickoff(history: pd.DataFrame) -> pd.Series:

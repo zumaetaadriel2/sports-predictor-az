@@ -38,6 +38,20 @@
         <div><dt>Goles esperados</dt><dd>{{ m.goals_home }} – {{ m.goals_away }}</dd></div>
         <div><dt>Más de 2.5 goles</dt><dd>{{ m.over }}{% if m.market_over %} <span class="muted">(mercado {{ m.market_over }})</span>{% endif %}</dd></div>
       </dl>
+      {% if m.books %}
+      <details class="books">
+        <summary>Comparar cuotas por casa</summary>
+        <table>
+          <thead><tr><th>Casa</th><th>Local</th><th>Empate</th><th>Visita</th></tr></thead>
+          <tbody>
+            {% for b in m.books.rows %}
+            <tr><td>{{ b.name }}</td>{% for odd, top in b.odds %}<td{% if top %} class="top"{% endif %}>{{ odd }}</td>{% endfor %}</tr>
+            {% endfor %}
+            <tr class="fair"><td>Cuota justa</td>{% for odd in m.books.fair %}<td>{{ odd }}</td>{% endfor %}</tr>
+          </tbody>
+        </table>
+      </details>
+      {% endif %}
     </article>
     {% endfor %}
   </div>
@@ -58,6 +72,46 @@
   </div>
   {% endif %}
   {% endif %}
+</section>
+
+<section>
+  <h2>Valor en las cuotas</h2>
+  <p>Una cuota tiene valor cuando paga más de lo que debería: <strong>probabilidad × cuota − 1</strong>. Si un resultado tiene 50 % de probabilidad, su cuota justa es 2.00; si una casa paga 2.20, el valor es +10 %.</p>
+  {% if value %}
+  {% set signals = value | selectattr("signal") | list %}
+  {% if signals %}
+  <p class="notice signal">{{ signals | length }} {% if signals | length == 1 %}cuota tiene{% else %}cuotas tienen{% endif %} un valor de {{ threshold }} o más. Es una señal con dinero ficticio, no una recomendación.</p>
+  {% else %}
+  <p class="notice">Ninguna cuota de la próxima jornada llega al {{ threshold }} de valor. La mejor se queda en {{ value[0].value }}: hoy no hay valor.</p>
+  {% endif %}
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Partido</th><th>Mejor opción</th><th>Casa</th><th>Cuota</th><th>Cuota justa</th><th>Valor</th><th>Según solo el modelo</th></tr></thead>
+      <tbody>
+        {% for v in value %}
+        <tr{% if v.signal %} class="highlight"{% endif %}><td>{{ v.match }}</td><td>{{ v.pick }} ({{ v.prob }})</td><td>{{ v.book }}</td><td>{{ v.odds }}</td><td>{{ v.fair }}</td><td>{{ v.value }}</td><td class="muted">{{ v.model }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">Cuotas del momento en que se publicó cada predicción; pueden haber cambiado.</p>
+  {% else %}
+  <p class="notice">Todavía no hay cuotas guardadas para la próxima jornada.</p>
+  {% endif %}
+  <h3>Por qué no basta con creerle al modelo</h3>
+  <p>En las 8 temporadas de prueba no se detectó que el modelo aporte información que la cuota del mercado no tenga ya: al mezclar los dos, el peso elegido para el modelo fue siempre 0. Por eso la probabilidad de esta tabla es la del mercado, corregida, y solo aparece valor cuando una casa paga más que el resto. La última columna muestra qué diría el modelo por su cuenta: cuando ve mucho valor, casi siempre el equivocado es él.</p>
+  <h3>Registro con dinero ficticio</h3>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>1 unidad por señal</th><th>Partidos pasados</th><th>Ganancia media</th><th>En vivo</th><th>Ganancia media</th><th>Contra la cuota de cierre</th></tr></thead>
+      <tbody>
+        {% for s in strategies %}
+        <tr><td>{{ s.label }}</td><td>{{ s.past_n }} apuestas</td><td>{{ s.past_roi }} (± {{ s.past_se }})</td><td>{{ s.n }} apuestas</td><td>{{ s.roi }}{% if s.se != "–" %} (± {{ s.se }}){% endif %}</td><td>{{ s.clv }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">Ninguna de las dos estrategias demuestra ganancias. La de la web sale positiva en el pasado, pero dentro del margen de error (±) y solo gracias a una casa que ya no está en los datos; desde 2020/21 apenas aparecen señales. No incluye impuestos, límites ni cuentas cerradas. No es consejo de apuestas. Detalle en <a href="{{ repo_url }}/blob/develop/reports/value.md">reports/value.md</a>.</p>
 </section>
 
 <section>
