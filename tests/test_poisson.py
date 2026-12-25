@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 
 from sports_predictor.football.poisson import (
+    both_score_probability,
     expected_goals,
     fit_poisson,
     fit_rho,
@@ -149,3 +150,9 @@ def test_fit_rho_recovers_known_value():
     hg, ag = np.unravel_index(draws, matrix.shape)
     estimate = fit_rho(np.full(40000, lam), np.full(40000, mu), hg, ag)
     assert estimate == pytest.approx(rho, abs=0.03)
+
+
+def test_both_score_probability_by_hand():
+    # Con goles independientes: P(local marca) × P(visitante marca).
+    m = score_matrices([1.5], [1.0])
+    assert both_score_probability(m)[0] == pytest.approx((1 - np.exp(-1.5)) * (1 - np.exp(-1.0)), abs=1e-6)

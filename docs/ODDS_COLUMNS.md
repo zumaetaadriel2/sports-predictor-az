@@ -70,4 +70,7 @@ Para comparar el modelo de goles se usa el promedio del mercado antes del partid
 Las cuotas por casa (`B365>2.5`, `P>2.5`) solo existen desde 2019/20, les faltan algunos partidos sueltos y Pinnacle se
 corta en 2025/26 igual que en 1X2 (210 de 380).
 
+Para medir el valor se guardan además la cuota de Bet365 (`B365Over25`, `B365Under25`), el máximo del mercado (`MaxOver25`, `MaxUnder25`)
+y el promedio de cierre (`AvgCOver25`, `AvgCUnder25`). La fuente no trae cuotas de "ambos anotan".
+
 Las cuotas de hándicap asiático (`AH*`) también están en los CSV, pero no se usan.

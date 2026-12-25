@@ -146,6 +146,11 @@ def over_probability(matrices) -> np.ndarray:
     return matrices[:, (i + j) > 2.5].sum(axis=1)
 
 
+def both_score_probability(matrices) -> np.ndarray:
+    """Probabilidad de que los dos equipos marquen al menos un gol (ambos anotan)."""
+    return matrices[:, 1:, 1:].sum(axis=(1, 2))
+
+
 def walk_forward_expected_goals(
     matches: pd.DataFrame, first_index: int, penalty: float = 10.0, half_life_days: float | None = None,
     goal_weight: float = 1.0,

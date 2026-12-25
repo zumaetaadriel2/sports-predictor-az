@@ -12,6 +12,7 @@ from sports_predictor.betting import best_value
 from sports_predictor.ensemble import blend, temperature_scale
 from sports_predictor.football.data import BOOKMAKERS
 from sports_predictor.football.poisson import (
+    both_score_probability,
     expected_goals,
     fit_poisson,
     fit_rho,
@@ -29,6 +30,9 @@ SIGNAL_THRESHOLD = 0.02  # valor mínimo de una cuota para marcarla como señal;
 # detectó que el modelo aporte información adicional.
 MODEL_WEIGHT = 0.0
 MARKET_TEMPERATURE = 0.951
+# Lo mismo para más/menos de 2.5 goles.
+GOALS_MODEL_WEIGHT = 0.0
+GOALS_TEMPERATURE = 0.964
 MATCH_KEY = ["Date", "HomeTeam", "AwayTeam"]
 PREDICTION_COLS = MATCH_KEY + [
     "published_at", "exp_goals_home", "exp_goals_away", "p_home", "p_draw", "p_away", "p_over25",
@@ -37,8 +41,12 @@ PREDICTION_COLS = MATCH_KEY + [
     # Valor en las cuotas: probabilidad final, mejor cuota y casa de cada resultado, y señales (H, D, A o vacío).
     "final_home", "final_draw", "final_away", "best_home", "best_draw", "best_away",
     "book_home", "book_draw", "book_away", "signal", "model_signal",
+    # Mercados de goles: ambos anotan (solo el modelo, la fuente no trae cuotas) y más/menos de 2.5, con la
+    # cuota de Bet365, la única casa con nombre que lo trae. Señales: O (más de 2.5), U (menos) o vacío.
+    "p_btts", "final_over25", "b365_over25", "b365_under25", "goals_signal", "model_goals_signal",
 ]
-TEXT_COLS = ["published_at", "kickoff_utc", "published_utc", "book_home", "book_draw", "book_away", "signal", "model_signal"]
+TEXT_COLS = ["published_at", "kickoff_utc", "published_utc", "book_home", "book_draw", "book_away", "signal", "model_signal",
+             "goals_signal", "model_goals_signal"]
 ODDS_COLS = MATCH_KEY + ["published_utc", "bookmaker", "odds_home", "odds_draw", "odds_away"]
 SIDES = ["home", "draw", "away"]
 TIME_FORMAT = "%Y-%m-%dT%H:%MZ"  # horas en UTC
@@ -61,7 +69,8 @@ def load_fixtures(path: Path, league: str = "E0") -> pd.DataFrame:
         "AwayTeam": raw["AwayTeam"].str.strip(),
     })
     for name, source in [("AvgH", "AvgH"), ("AvgD", "AvgD"), ("AvgA", "AvgA"),
-                         ("AvgOver25", "Avg>2.5"), ("AvgUnder25", "Avg<2.5")]:
+                         ("AvgOver25", "Avg>2.5"), ("AvgUnder25", "Avg<2.5"),
+                         ("B365Over25", "B365>2.5"), ("B365Under25", "B365<2.5")]:
         out[name] = raw[source] if source in raw.columns else float("nan")
     for code in BOOKMAKERS:
         if {f"{code}H", f"{code}D", f"{code}A"} <= set(raw.columns):
@@ -146,8 +155,23 @@ def _add_value(out: pd.DataFrame, fixtures: pd.DataFrame, probs, market, publish
         out[f"best_{side}"] = best[:, j]
         out[f"book_{side}"] = None if top is None else top["bookmaker"].reindex(keys).to_numpy()
     for column, p in (("signal", final), ("model_signal", probs)):
-        pick, value = best_value(p, best)
-        out[column] = np.where(value >= SIGNAL_THRESHOLD, np.array(list("HDA"))[pick], None)
+        out[column] = _signals(p, best, "HDA")
+
+
+def _signals(probs, odds, codes: str) -> np.ndarray:
+    """Código del resultado con más valor de cada partido, o None si no llega a SIGNAL_THRESHOLD."""
+    pick, value = best_value(probs, odds)
+    return np.where(value >= SIGNAL_THRESHOLD, np.array(list(codes))[pick], None)
+
+
+def _add_goals_value(out: pd.DataFrame, fixtures: pd.DataFrame, p_over, market) -> None:
+    """Añade a `out` el valor en más/menos de 2.5. Las columnas van en orden (menos, más)."""
+    model = np.column_stack([1 - p_over, p_over])
+    final = temperature_scale(blend([model, market], (GOALS_MODEL_WEIGHT, 1 - GOALS_MODEL_WEIGHT)), GOALS_TEMPERATURE)
+    odds = fixtures.reindex(columns=["B365Under25", "B365Over25"]).to_numpy(dtype=float)
+    out["final_over25"] = final[:, 1]
+    out["b365_under25"], out["b365_over25"] = odds.T
+    out["goals_signal"], out["model_goals_signal"] = _signals(final, odds, "UO"), _signals(model, odds, "UO")
 
 
 def predict_fixtures(model, fixtures: pd.DataFrame, published_at) -> pd.DataFrame:
@@ -164,6 +188,8 @@ def predict_fixtures(model, fixtures: pd.DataFrame, published_at) -> pd.DataFram
     out["p_over25"] = over_probability(matrices)
     out["market_home"], out["market_draw"], out["market_away"] = market.T
     out["market_over25"] = market_ou[:, 1]
+    out["p_btts"] = both_score_probability(matrices)
+    _add_goals_value(out, fixtures, over_probability(matrices), market_ou)
     out["kickoff_utc"] = fixtures["Kickoff"].dt.strftime(TIME_FORMAT)
     out["published_utc"] = pd.Timestamp(published_at).strftime(TIME_FORMAT)
     _add_value(out, fixtures, probs, market, published_at)

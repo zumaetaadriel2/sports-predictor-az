@@ -95,3 +95,32 @@ La recalibración no mejora por sí sola al mercado. Su efecto práctico es que 
 | 2025/26 | 0.00 | 0.94 | 0.94 |
 
 Con todas las temporadas hasta 2025/26, que es lo que usa la web: peso del modelo 0.00, temperatura 0.951.
+
+## Más/menos de 2.5 goles
+
+Mismo método. Bet365 es la única casa con nombre que trae este mercado, desde 2019/20.
+
+| Probabilidad | Cuotas | Valor mínimo | Apuestas | ROI | Error estándar | Temporadas en positivo | Ventaja sobre el cierre | Error del cierre |
+|---|---|---|---|---|---|---|---|---|
+| Solo modelo | Bet365 | 0% | 1713 | -5.1% | 2.6% | 2 de 7 | -5.3% | 0.2% |
+| Solo modelo | Bet365 | 2% | 1376 | -5.0% | 2.9% | 3 de 7 | -5.3% | 0.2% |
+| Solo modelo | Bet365 | 5% | 984 | -1.8% | 3.6% | 4 de 7 | -5.4% | 0.2% |
+| Solo modelo | Máximo de todo el mercado | 0% | 2725 | -2.7% | 2.1% | 3 de 8 | -1.6% | 0.1% |
+| Solo modelo | Máximo de todo el mercado | 2% | 2306 | -2.1% | 2.3% | 3 de 8 | -1.6% | 0.2% |
+| Solo modelo | Máximo de todo el mercado | 5% | 1734 | -2.8% | 2.7% | 3 de 8 | -1.6% | 0.2% |
+| Mezcla modelo y mercado | Bet365 | 0% | 6 | -13.3% | 57.0% | 1 de 3 | -0.4% | 4.7% |
+| Mezcla modelo y mercado | Bet365 | 2% | 2 | +0.0% | 100.0% | 0 de 1 | +6.8% | 6.7% |
+| Mezcla modelo y mercado | Bet365 | 5% | 0 | – | – | – | – | – |
+| Mezcla modelo y mercado | Máximo de todo el mercado | 0% | 956 | -4.5% | 3.1% | 4 de 8 | +0.6% | 0.3% |
+| Mezcla modelo y mercado | Máximo de todo el mercado | 2% | 93 | -5.3% | 10.0% | 4 de 7 | +6.3% | 2.0% |
+| Mezcla modelo y mercado | Máximo de todo el mercado | 5% | 6 | +4.0% | 65.8% | 1 de 3 | +30.4% | 13.9% |
+
+Peso elegido para el modelo en cada ventana: 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00. Log loss: modelo 0.6822, mezcla 0.6760, mercado 0.6755.
+
+## Ambos anotan
+
+La fuente no trae cuotas de este mercado, así que no se puede medir si daría ganancias. Solo se mide la probabilidad del modelo contra decir siempre la frecuencia histórica.
+
+- Log loss: modelo 0.6893, frecuencia histórica 0.6918.
+- Mejora por partido: +0.0025, error estándar 0.0024.
+- Promedio predicho 53.3%, ocurrido 53.5%.

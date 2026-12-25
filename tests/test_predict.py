@@ -198,3 +198,21 @@ def test_empty_history_can_be_used(tmp_path):
         history = read_history(path)
         assert len(history) == 0 and len(published_before_kickoff(history)) == 0
         assert len(matches.merge(history[["Date", "HomeTeam", "AwayTeam"]])) == 0  # las fechas son del mismo tipo
+
+
+def test_goals_value_uses_bet365_and_marks_signals():
+    matches = make_matches()
+    fixtures = fixtures_for(matches, [0, 1])  # mercado promedio: más de 2.5 a 1.8 y menos a 2.0
+    fixtures[["B365Over25", "B365Under25"]] = [[2.1, 1.9], [1.8, 2.0]]
+    pred = predict_fixtures(fit_goal_model(matches, "2020-06-01"), fixtures, "2020-06-01")
+    assert pred["goals_signal"].iloc[0] == "O"  # Bet365 paga 2.10 y el promedio, 1.80
+    assert pd.isna(pred["goals_signal"].iloc[1])
+    assert list(pred["b365_over25"]) == [2.1, 1.8]
+    assert pred["p_btts"].between(0, 1).all()
+
+
+def test_goals_without_bet365_have_no_signal():
+    matches = make_matches()
+    pred = predict_fixtures(fit_goal_model(matches, "2020-06-01"), fixtures_for(matches, [0]), "2020-06-01")
+    assert pd.isna(pred["goals_signal"].iloc[0]) and pd.isna(pred["model_goals_signal"].iloc[0])
+    assert pred["p_btts"].notna().all()
