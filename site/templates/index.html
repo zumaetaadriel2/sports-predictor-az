@@ -37,6 +37,7 @@
       <dl class="facts">
         <div><dt>Goles esperados</dt><dd>{{ m.goals_home }} – {{ m.goals_away }}</dd></div>
         <div><dt>Más de 2.5 goles</dt><dd>{{ m.over }}{% if m.market_over %} <span class="muted">(mercado {{ m.market_over }})</span>{% endif %}</dd></div>
+        {% if m.btts %}<div><dt>Ambos anotan</dt><dd>{{ m.btts }}</dd></div>{% endif %}
       </dl>
       {% if m.books %}
       <details class="books">
@@ -98,6 +99,35 @@
   {% else %}
   <p class="notice">Todavía no hay cuotas guardadas para la próxima jornada.</p>
   {% endif %}
+  <h3>Mercados de goles</h3>
+  {% if goals %}
+  {% set goal_signals = goals | selectattr("signal") | list %}
+  <p>{% if goal_signals %}{{ goal_signals | length }} {% if goal_signals | length == 1 %}cuota{% else %}cuotas{% endif %} de más/menos de 2.5 con valor de {{ threshold }} o más (señal con dinero ficticio, no una recomendación).{% else %}Ninguna cuota de más/menos de 2.5 llega al {{ threshold }} de valor.{% endif %}</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Partido</th><th>Más/menos de 2.5</th><th>Bet365</th><th>Justa</th><th>Valor</th><th>Según solo el modelo</th></tr></thead>
+      <tbody>
+        {% for g in goals %}
+        <tr{% if g.signal %} class="highlight"{% endif %}><td>{{ g.match }}</td>{% if g.value %}<td>{{ g.pick }} ({{ g.prob }})</td><td>{{ g.odds }}</td><td>{{ g.fair }}</td><td>{{ g.value }}</td><td class="muted">{{ g.model }}</td>{% else %}<td colspan="5" class="muted">sin cuotas</td>{% endif %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <h4>Ambos anotan</h4>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Partido</th><th>Probabilidad de sí</th><th>Cuota justa del sí</th><th>Cuota justa del no</th></tr></thead>
+      <tbody>
+        {% for g in goals %}
+        <tr><td>{{ g.match }}</td><td>{{ g.btts }}</td><td>{{ g.btts_yes }}</td><td>{{ g.btts_no }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="notice">Ojo con ambos anotan: que tu casa pague más que la cuota justa <strong>no</strong> significa que haya valor. Esa probabilidad es solo del modelo, que apenas supera a decir siempre el promedio histórico, y la fuente no trae cuotas para comprobarla.</p>
+  {% else %}
+  <p class="notice">Los mercados de goles aparecerán con la próxima jornada que se publique.</p>
+  {% endif %}
   <h3>Por qué no basta con creerle al modelo</h3>
   <p>En las 8 temporadas de prueba no se detectó que el modelo aporte información que la cuota del mercado no tenga ya: al mezclar los dos, el peso elegido para el modelo fue siempre 0. Por eso la probabilidad de esta tabla es la del mercado, corregida, y solo aparece valor cuando una casa paga más que el resto. La última columna muestra qué diría el modelo por su cuenta: cuando ve mucho valor, casi siempre el equivocado es él.</p>
   <h3>Registro con dinero ficticio</h3>
@@ -111,7 +141,7 @@
       </tbody>
     </table>
   </div>
-  <p class="muted">Ninguna de las dos estrategias demuestra ganancias. La de la web sale positiva en el pasado, pero dentro del margen de error (±) y solo gracias a una casa que ya no está en los datos; desde 2020/21 apenas aparecen señales. No incluye impuestos, límites ni cuentas cerradas. No es consejo de apuestas. Detalle en <a href="{{ repo_url }}/blob/develop/reports/value.md">reports/value.md</a>.</p>
+  <p class="muted">Ninguna estrategia demuestra ganancias. La señal 1X2 sale positiva en el pasado, pero dentro del margen de error (±) y solo gracias a una casa que ya no está en los datos; desde 2020/21 apenas aparecen señales. En 2.5 goles casi nunca hay señal, y creerle solo al modelo perdió dinero. No incluye impuestos, límites ni cuentas cerradas. No es consejo de apuestas. Detalle en <a href="{{ repo_url }}/blob/develop/reports/value.md">reports/value.md</a>.</p>
 </section>
 
 <section>

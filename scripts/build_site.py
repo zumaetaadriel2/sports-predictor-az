@@ -37,6 +37,7 @@ from sports_predictor.football.poisson import (  # noqa: E402
     walk_forward_expected_goals,
 )
 from sports_predictor.football.predict import (  # noqa: E402
+    GOALS_TEMPERATURE,
     HALF_LIFE_DAYS,
     MARKET_TEMPERATURE,
     MATCH_KEY,
@@ -61,6 +62,8 @@ FINAL_COLS = ["final_home", "final_draw", "final_away"]
 BEST_COLS = ["best_home", "best_draw", "best_away"]
 BOOK_COLS = ["book_home", "book_draw", "book_away"]
 CLOSING_COLS = ["AvgCH", "AvgCD", "AvgCA"]
+GOALS_ODDS_COLS = ["b365_under25", "b365_over25"]  # en orden (menos, más), igual que el cierre
+GOALS_CLOSING_COLS = ["AvgCUnder25", "AvgCOver25"]
 
 
 def main() -> None:
@@ -80,7 +83,7 @@ def main() -> None:
     history, n_late = history[on_time], int((~on_time).sum())
 
     # Predicciones publicadas: las que ya tienen resultado y las que siguen pendientes.
-    merged = history.merge(matches[MATCH_KEY + ["FTHG", "FTAG", "FTR"] + CLOSING_COLS], on=MATCH_KEY, how="left")
+    merged = history.merge(matches[MATCH_KEY + ["FTHG", "FTAG", "FTR"] + CLOSING_COLS + GOALS_CLOSING_COLS], on=MATCH_KEY, how="left")
     upcoming = merged[merged["FTR"].isna() & (merged["Date"] >= as_of)].sort_values("Date")
     settled = merged[merged["FTR"].notna()].sort_values("Date", ascending=False)
 
@@ -95,6 +98,7 @@ def main() -> None:
         "upcoming": [{**_card(row), "books": _books(row, odds)} for row in upcoming.itertuples(index=False)],
         "value": sorted(value, key=lambda v: v["value_number"], reverse=True),
         "threshold": f"{SIGNAL_THRESHOLD:.0%}",
+        "goals": [_goals_row(row) for row in upcoming.dropna(subset=["p_btts"]).itertuples(index=False)],
         "strategies": _strategies(settled),
         "settled": [_settled_row(row) for row in settled.head(20).itertuples(index=False)],
         "settled_summary": _settled_summary(settled),
@@ -144,6 +148,7 @@ def _card(row) -> dict:
         "goals_home": f"{row.exp_goals_home:.2f}", "goals_away": f"{row.exp_goals_away:.2f}",
         "over": f"{row.p_over25:.0%}",
         "market_over": "" if np.isnan(row.market_over25) else f"{row.market_over25:.0%}",
+        "btts": "" if pd.isna(getattr(row, "p_btts", None)) else f"{row.p_btts:.0%}",
     }
 
 
@@ -158,6 +163,26 @@ def _value_row(row) -> dict:
         "match": f"{row.HomeTeam} – {row.AwayTeam}", "pick": names[pick], "odds": f"{odds[0, pick]:.2f}",
         "book": getattr(row, BOOK_COLS[pick]), "prob": f"{final[0, pick]:.0%}", "fair": f"{1 / final[0, pick]:.2f}",
         "value": f"{value:+.1%}", "value_number": value, "signal": not pd.isna(row.signal),
+        "model": f"{names[model_pick]} a {odds[0, model_pick]:.2f}: {model_value:+.0%}",
+    }
+
+
+def _goals_row(row) -> dict:
+    """Más/menos de 2.5 (con valor en Bet365) y ambos anotan (solo probabilidad y cuota justa) de un partido."""
+    out = {
+        "match": f"{row.HomeTeam} – {row.AwayTeam}", "value": None, "signal": not pd.isna(row.goals_signal),
+        "btts": f"{row.p_btts:.0%}", "btts_yes": f"{1 / row.p_btts:.2f}", "btts_no": f"{1 / (1 - row.p_btts):.2f}",
+    }
+    odds = np.array([[getattr(row, c) for c in GOALS_ODDS_COLS]], dtype=float)
+    if np.isnan(odds).any() or pd.isna(row.final_over25):
+        return out
+    final = np.array([[1 - row.final_over25, row.final_over25]])
+    pick, value = (x[0] for x in best_value(final, odds))
+    model_pick, model_value = (x[0] for x in best_value([[1 - row.p_over25, row.p_over25]], odds))
+    names = ["Menos de 2.5", "Más de 2.5"]
+    return {
+        **out, "pick": names[pick], "prob": f"{final[0, pick]:.0%}", "odds": f"{odds[0, pick]:.2f}",
+        "fair": f"{1 / final[0, pick]:.2f}", "value": f"{value:+.1%}",
         "model": f"{names[model_pick]} a {odds[0, model_pick]:.2f}: {model_value:+.0%}",
     }
 
@@ -178,29 +203,46 @@ def _books(row, odds: pd.DataFrame) -> dict | None:
 
 def _strategies(settled: pd.DataFrame) -> list[dict]:
     """Dinero ficticio, 1 unidad por señal: resultado histórico (reports/value.md) y registro en vivo."""
-    past = pd.read_csv(ROOT / "reports" / "value_summary.csv", dtype=str)
-    past = past[(past["Cuotas"] == "Mejor casa con nombre") & (past["Valor mínimo"] == f"{SIGNAL_THRESHOLD:.0%}")]
-    past = past.set_index("Probabilidad")
-    rows = []
-    for label, column, name in [("Señal de la web", "signal", "Mezcla modelo y mercado"),
-                                ("Creerle solo al modelo", "model_signal", "Solo modelo")]:
-        bets = settled[settled[column].notna()]
-        row = {"label": label, "past_n": past.loc[name, "Apuestas"], "past_roi": past.loc[name, "ROI"],
-               "past_se": past.loc[name, "Error estándar"], "n": len(bets), "roi": "–", "se": "–", "clv": "–"}
-        if len(bets):
-            pick = bets[column].map({"H": 0, "D": 1, "A": 2}).to_numpy()
-            at = np.arange(len(bets))
-            taken = bets[BEST_COLS].to_numpy(dtype=float)[at, pick]
-            profit = np.where(bets[column] == bets["FTR"], taken - 1, -1.0)
-            row["roi"] = f"{profit.mean():+.1%}"
-            if len(bets) > 1:
-                row["se"] = f"{profit.std(ddof=1) / np.sqrt(len(bets)):.1%}"
-            closing = temperature_scale(implied_probabilities(bets[CLOSING_COLS]), MARKET_TEMPERATURE)[at, pick]
-            clv = closing_line_value(taken, closing)
-            if not np.isnan(clv).all():
-                row["clv"] = f"{np.nanmean(clv):+.1%}"
-        rows.append(row)
-    return rows
+    over = np.where(settled["FTHG"] + settled["FTAG"] > 2.5, "O", "U")
+    result = dict(codes="HDA", actual=settled["FTR"].to_numpy(), odds=BEST_COLS, closing=CLOSING_COLS,
+                  temperature=MARKET_TEMPERATURE, past=_past_results("value_summary.csv", "Mejor casa con nombre"))
+    goals = dict(codes="UO", actual=over, odds=GOALS_ODDS_COLS, closing=GOALS_CLOSING_COLS,
+                 temperature=GOALS_TEMPERATURE, past=_past_results("value_goals_summary.csv", "Bet365"))
+    blend, model = "Mezcla modelo y mercado", "Solo modelo"
+    return [
+        _strategy(settled, "1X2: señal de la web", "signal", blend, **result),
+        _strategy(settled, "1X2: creerle solo al modelo", "model_signal", model, **result),
+        _strategy(settled, "2.5 goles: señal de la web", "goals_signal", blend, **goals),
+        _strategy(settled, "2.5 goles: creerle solo al modelo", "model_goals_signal", model, **goals),
+    ]
+
+
+def _past_results(file: str, odds: str) -> pd.DataFrame:
+    past = pd.read_csv(ROOT / "reports" / file, dtype=str)
+    past = past[(past["Cuotas"] == odds) & (past["Valor mínimo"] == f"{SIGNAL_THRESHOLD:.0%}")]
+    return past.set_index("Probabilidad")
+
+
+def _strategy(settled, label, column, name, *, codes, actual, odds, closing, temperature, past) -> dict:
+    """Una fila del registro: apuestas pasadas y en vivo de la señal guardada en `column`."""
+    row = {"label": label, "past_n": past.loc[name, "Apuestas"], "past_roi": past.loc[name, "ROI"],
+           "past_se": past.loc[name, "Error estándar"], "roi": "–", "se": "–", "clv": "–"}
+    has_bet = settled[column].notna().to_numpy()
+    bets = settled[has_bet]
+    row["n"] = len(bets)
+    if len(bets):
+        pick = bets[column].map({code: i for i, code in enumerate(codes)}).to_numpy()
+        at = np.arange(len(bets))
+        taken = bets[odds].to_numpy(dtype=float)[at, pick]
+        profit = np.where(bets[column].to_numpy() == actual[has_bet], taken - 1, -1.0)
+        row["roi"] = f"{profit.mean():+.1%}"
+        if len(bets) > 1:
+            row["se"] = f"{profit.std(ddof=1) / np.sqrt(len(bets)):.1%}"
+        closing_probs = temperature_scale(implied_probabilities(bets[closing]), temperature)[at, pick]
+        clv = closing_line_value(taken, closing_probs)
+        if not np.isnan(clv).all():
+            row["clv"] = f"{np.nanmean(clv):+.1%}"
+    return row
 
 
 def _settled_row(row) -> dict:
