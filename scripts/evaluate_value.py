@@ -9,7 +9,10 @@ Los pesos y la temperatura se eligen en cada ventana solo con temporadas de entr
 Fijado antes de ver los resultados: la señal de la web usa la mezcla, la mejor cuota entre casas
 con nombre y un valor mínimo de SIGNAL_THRESHOLD.
 
-Guarda reports/value.md y reports/value_summary.csv. No hay nada aleatorio.
+También mide los mercados de goles: más/menos de 2.5 (con cuotas) y ambos anotan (sin cuotas, solo la
+calidad de la probabilidad).
+
+Guarda reports/value.md, reports/value_summary.csv y reports/value_goals_summary.csv. No hay nada aleatorio.
 
 Uso (desde la raíz del repo, tarda menos de un minuto):
     python scripts/evaluate_value.py
@@ -28,11 +31,15 @@ from sports_predictor.ensemble import blend, fit_blend_weights, fit_temperature,
 from sports_predictor.football.baselines import outcome_index  # noqa: E402
 from sports_predictor.football.data import BEST_BOOK_COLS, BEST_COLS, load_matches  # noqa: E402
 from sports_predictor.football.poisson import (  # noqa: E402
+    both_score_probability,
     outcome_probabilities,
+    over_probability,
     score_matrices,
     walk_forward_expected_goals,
 )
 from sports_predictor.football.predict import (  # noqa: E402
+    GOALS_MODEL_WEIGHT,
+    GOALS_TEMPERATURE,
     HALF_LIFE_DAYS,
     MARKET_TEMPERATURE,
     MODEL_WEIGHT,
@@ -58,7 +65,8 @@ def main() -> None:
     first = int((season == seasons[1]).argmax())
     rate_home, rate_away, rho = walk_forward_expected_goals(matches, first, PENALTY, HALF_LIFE_DAYS)
     model = np.full((len(matches), 3), np.nan)
-    model[first:] = outcome_probabilities(score_matrices(rate_home[first:], rate_away[first:], rho[first:]))
+    matrices = score_matrices(rate_home[first:], rate_away[first:], rho[first:])
+    model[first:] = outcome_probabilities(matrices)
     market = implied_probabilities(matches[["AvgH", "AvgD", "AvgA"]])
     predicted = np.arange(len(matches)) >= first
 
@@ -139,6 +147,7 @@ def main() -> None:
         f"Con todas las temporadas hasta {seasons[-1]}, que es lo que usa la web: peso del modelo {live_weight:.2f}, "
         f"temperatura {live_temperature:.3f}.", "",
     ]
+    lines += _goals_report(matches, matrices, first, seasons)
     (ROOT / "reports" / "value.md").write_text("\n".join(lines), encoding="utf-8")
     print(quality.to_string(index=False, float_format="%.4f"))
     print(pd.DataFrame(chosen).to_string(index=False))
@@ -146,6 +155,61 @@ def main() -> None:
     print(f"Web: peso del modelo {live_weight:.2f}, temperatura {live_temperature:.3f}")
     if (round(live_weight, 2), round(live_temperature, 3)) != (MODEL_WEIGHT, MARKET_TEMPERATURE):
         print("AVISO: no coincide con MODEL_WEIGHT y MARKET_TEMPERATURE de football/predict.py; hay que actualizarlos.")
+
+
+def _goals_report(matches, matrices, first, seasons) -> list[str]:
+    """Más/menos de 2.5 goles (mismo método que el 1X2) y ambos anotan. Columnas en orden (no, sí)."""
+    season = matches["Season"].to_numpy()
+    predicted = np.arange(len(matches)) >= first
+    over = ((matches["FTHG"] + matches["FTAG"]) > 2.5).to_numpy().astype(int)
+    btts = ((matches["FTHG"] > 0) & (matches["FTAG"] > 0)).to_numpy().astype(int)
+    model, btts_model = np.full((len(matches), 2), np.nan), np.full((len(matches), 2), np.nan)
+    for target, p in ((model, over_probability(matrices)), (btts_model, both_score_probability(matrices))):
+        target[first:] = np.column_stack([1 - p, p])
+    market = implied_probabilities(matches[["AvgUnder25", "AvgOver25"]])
+    closing = implied_probabilities(matches[["AvgCUnder25", "AvgCOver25"]])
+    mixed, base = np.full_like(model, np.nan), np.full_like(model, np.nan)
+    weights, tested = [], np.zeros(len(matches), dtype=bool)
+    for train_seasons, test_season in expanding_season_splits(seasons, MIN_TRAIN_SEASONS):
+        train, test = np.isin(season, train_seasons) & predicted, season == test_season
+        tested |= test
+        weight, temperature = _fit(model[train], market[train], over[train])
+        mixed[test] = temperature_scale(blend([model[test], market[test]], (weight, 1 - weight)), temperature)
+        closing[test] = temperature_scale(closing[test], fit_temperature(market[train], over[train]))
+        base[test] = [1 - btts[train].mean(), btts[train].mean()]
+        weights.append(f"{weight:.2f}")
+
+    rows = []
+    for name, p in ((MODEL, model), (BLEND, mixed)):
+        for label, prefix in (("Bet365", "B365"), ("Máximo de todo el mercado", "Max")):
+            odds = matches[[f"{prefix}Under25", f"{prefix}Over25"]].to_numpy(dtype=float)
+            for threshold in THRESHOLDS:
+                rows.append({"Probabilidad": name, "Cuotas": label, "Valor mínimo": f"{threshold:.0%}",
+                             **_simulate(p[tested], odds[tested], over[tested], closing[tested], season[tested], threshold)})
+    table = pd.DataFrame(rows)
+    table.to_csv(ROOT / "reports" / "value_goals_summary.csv", index=False)
+
+    at, y = np.arange(tested.sum()), btts[tested]
+    gain = np.log(btts_model[tested][at, y]) - np.log(base[tested][at, y])
+    live = _fit(model[predicted], market[predicted], over[predicted])
+    print(table.to_string(index=False))
+    print(f"Goles: pesos {weights}; web: peso del modelo {live[0]:.2f}, temperatura {live[1]:.3f}")
+    if (round(live[0], 2), round(live[1], 3)) != (GOALS_MODEL_WEIGHT, GOALS_TEMPERATURE):
+        print("AVISO: no coincide con GOALS_MODEL_WEIGHT y GOALS_TEMPERATURE de football/predict.py; hay que actualizarlos.")
+    return [
+        "## Más/menos de 2.5 goles", "",
+        "Mismo método. Bet365 es la única casa con nombre que trae este mercado, desde 2019/20.", "",
+        _markdown_table(table), "",
+        f"Peso elegido para el modelo en cada ventana: {', '.join(weights)}. Log loss: modelo "
+        f"{log_loss(model[tested], over[tested]):.4f}, mezcla {log_loss(mixed[tested], over[tested]):.4f}, "
+        f"mercado {log_loss(market[tested], over[tested]):.4f}.", "",
+        "## Ambos anotan", "",
+        "La fuente no trae cuotas de este mercado, así que no se puede medir si daría ganancias. Solo se mide la "
+        "probabilidad del modelo contra decir siempre la frecuencia histórica.", "",
+        f"- Log loss: modelo {log_loss(btts_model[tested], y):.4f}, frecuencia histórica {log_loss(base[tested], y):.4f}.",
+        f"- Mejora por partido: {gain.mean():+.4f}, error estándar {gain.std(ddof=1) / np.sqrt(len(gain)):.4f}.",
+        f"- Promedio predicho {btts_model[tested][:, 1].mean():.1%}, ocurrido {y.mean():.1%}.", "",
+    ]
 
 
 def _fit(model, market, y):
