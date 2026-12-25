@@ -6,6 +6,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Changed
+- El sitio se actualiza todos los días, con tres intentos diarios, porque GitHub retrasa las tareas programadas varias horas.
+
+### Fixed
+- Ya no se publican predicciones de partidos que empezaron: se guarda la hora de inicio y la de publicación, y se descarta lo que llega tarde. La única predicción publicada tarde (27/11/2026) queda fuera de las métricas del sitio.
+
 ## [0.3.0] - 2026-11-27
 
 Combinación de modelos y simulación de apuestas contra el mercado.
