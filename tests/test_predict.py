@@ -188,3 +188,13 @@ def test_without_odds_there_is_no_signal():
     fixtures[["AvgH", "AvgD", "AvgA"]] = np.nan
     pred = predict_fixtures(fit_goal_model(matches, "2020-06-01"), fixtures, "2020-06-01")
     assert pd.isna(pred["signal"].iloc[0]) and pd.isna(pred["model_signal"].iloc[0])
+
+
+def test_empty_history_can_be_used(tmp_path):
+    header = tmp_path / "predictions.csv"
+    header.write_text(",".join(PREDICTION_COLS) + "\n", encoding="utf-8")
+    matches = make_matches()
+    for path in (header, tmp_path / "no_existe.csv"):
+        history = read_history(path)
+        assert len(history) == 0 and len(published_before_kickoff(history)) == 0
+        assert len(matches.merge(history[["Date", "HomeTeam", "AwayTeam"]])) == 0  # las fechas son del mismo tipo

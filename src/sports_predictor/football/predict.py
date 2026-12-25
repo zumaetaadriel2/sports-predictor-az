@@ -25,7 +25,8 @@ HALF_LIFE_DAYS = 365.0  # la vida media elegida en las ocho ventanas de reports/
 PENALTY = 10.0
 SIGNAL_THRESHOLD = 0.02  # valor mínimo de una cuota para marcarla como señal; fijado antes de evaluarlo
 # Probabilidad final = mezcla de modelo y mercado, recalibrada. Los valores salen de scripts/evaluate_value.py con
-# las temporadas 2016/17 a 2025/26. El peso 0 significa que el modelo no aporta nada que el mercado no sepa ya.
+# las temporadas 2016/17 a 2025/26. Con peso 0 decide solo el mercado: no se
+# detectó que el modelo aporte información adicional.
 MODEL_WEIGHT = 0.0
 MARKET_TEMPERATURE = 0.951
 MATCH_KEY = ["Date", "HomeTeam", "AwayTeam"]
@@ -189,10 +190,13 @@ def team_strengths(model, teams) -> pd.DataFrame:
 
 def read_history(path: Path) -> pd.DataFrame:
     """Lee el historial de predicciones publicadas; si no existe, devuelve uno vacío."""
-    if not Path(path).exists():
-        return pd.DataFrame(columns=PREDICTION_COLS)
     # reindex: las columnas que se añadieron después quedan vacías en las filas antiguas.
-    return pd.read_csv(path, parse_dates=["Date", "published_at"]).reindex(columns=PREDICTION_COLS)
+    history = pd.read_csv(path) if Path(path).exists() else pd.DataFrame()
+    history = history.reindex(columns=PREDICTION_COLS)
+    # Conversión explícita: parse_dates deja como texto las columnas de un archivo que solo tiene cabecera.
+    for column in ("Date", "published_at"):
+        history[column] = pd.to_datetime(history[column])
+    return history
 
 
 def read_odds(path: Path) -> pd.DataFrame:
