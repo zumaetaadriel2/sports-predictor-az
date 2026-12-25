@@ -42,6 +42,10 @@ jobs:
         run: |
           if git fetch origin site-data; then
             git show FETCH_HEAD:predictions.csv > site_data/predictions.csv
+            # odds.csv no existe en la rama hasta la primera corrida que lo guarda.
+            if git cat-file -e FETCH_HEAD:odds.csv; then
+              git show FETCH_HEAD:odds.csv > site_data/odds.csv
+            fi
           fi
       - name: Predict next matches
         run: python scripts/predict_next.py
@@ -56,9 +60,9 @@ jobs:
           else
             git worktree add --orphan -b site-data "$RUNNER_TEMP/site-data"
           fi
-          cp site_data/predictions.csv "$RUNNER_TEMP/site-data/predictions.csv"
+          cp site_data/predictions.csv site_data/odds.csv "$RUNNER_TEMP/site-data/"
           cd "$RUNNER_TEMP/site-data"
-          git add predictions.csv
+          git add predictions.csv odds.csv
           if git diff --cached --quiet; then
             echo "Sin predicciones nuevas."
           else
