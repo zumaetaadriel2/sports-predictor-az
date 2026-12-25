@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25
+
+Valor en las cuotas, comparación entre casas y publicación diaria.
+
 ### Added
 - Valor en las cuotas: el sitio muestra la mejor cuota y casa de cada partido, la cuota justa, el valor y la comparación entre casas, y lleva un registro con dinero ficticio de las señales, comparado con la cuota de cierre.
 - Evaluación de las señales de valor (`reports/value.md`): no se detecta que el modelo aporte información que el mercado no tenga (peso 0 en las 8 temporadas) y las señales no demuestran ganancias.
@@ -71,6 +75,7 @@ Resultado 1X2, log loss en 3040 partidos de prueba (2018/19 a 2025/26); menos es
 
 El mejor modelo propio supera al baseline ingenuo y al Elo por un margen pequeño, y queda por debajo del mercado.
 
+[0.4.0]: https://github.com/zumaetaadriel2/sports-predictor-az/releases/tag/v0.4.0
 [0.3.0]: https://github.com/zumaetaadriel2/sports-predictor-az/releases/tag/v0.3.0
 [0.2.0]: https://github.com/zumaetaadriel2/sports-predictor-az/releases/tag/v0.2.0
 [0.1.0]: https://github.com/zumaetaadriel2/sports-predictor-az/releases/tag/v0.1.0
