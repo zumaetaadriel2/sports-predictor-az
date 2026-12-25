@@ -1,0 +1,28 @@
+Probabilidad,Cuotas,Valor mínimo,Apuestas,ROI,Error estándar,Temporadas en positivo,Ventaja sobre el cierre,Error del cierre
+Solo modelo,Promedio del mercado,0%,2699,-6.4%,3.8%,2 de 8,-8.1%,0.2%
+Solo modelo,Promedio del mercado,2%,2497,-6.9%,4.1%,2 de 8,-8.3%,0.2%
+Solo modelo,Promedio del mercado,5%,2168,-6.6%,4.5%,2 de 8,-8.8%,0.2%
+Solo modelo,Mejor casa con nombre,0%,2946,-1.9%,3.9%,2 de 8,-4.0%,0.2%
+Solo modelo,Mejor casa con nombre,2%,2771,-3.3%,4.1%,2 de 8,-4.1%,0.2%
+Solo modelo,Mejor casa con nombre,5%,2484,-2.2%,4.4%,2 de 8,-4.4%,0.2%
+Solo modelo,Máximo de todo el mercado,0%,3018,-0.3%,4.0%,2 de 8,-2.0%,0.2%
+Solo modelo,Máximo de todo el mercado,2%,2912,-0.6%,4.1%,2 de 8,-2.0%,0.2%
+Solo modelo,Máximo de todo el mercado,5%,2638,-0.1%,4.4%,2 de 8,-2.1%,0.2%
+Mezcla modelo y mercado,Promedio del mercado,0%,466,-0.2%,3.5%,1 de 3,+1.1%,0.3%
+Mezcla modelo y mercado,Promedio del mercado,2%,51,-4.9%,10.0%,0 de 1,+2.5%,0.7%
+Mezcla modelo y mercado,Promedio del mercado,5%,0,–,–,–,–,–
+Mezcla modelo y mercado,Mejor casa con nombre,0%,1383,+1.1%,2.6%,3 de 8,+1.0%,0.2%
+Mezcla modelo y mercado,Mejor casa con nombre,2%,382,+4.9%,4.6%,2 de 8,+2.7%,0.4%
+Mezcla modelo y mercado,Mejor casa con nombre,5%,24,+6.2%,23.9%,3 de 6,+6.6%,2.9%
+Mezcla modelo y mercado,Máximo de todo el mercado,0%,2541,+0.3%,2.3%,4 de 8,+2.0%,0.1%
+Mezcla modelo y mercado,Máximo de todo el mercado,2%,1066,+6.9%,3.8%,7 de 8,+3.7%,0.3%
+Mezcla modelo y mercado,Máximo de todo el mercado,5%,119,-6.6%,10.7%,3 de 8,+8.0%,0.9%
+Solo mercado,Promedio del mercado,0%,466,-0.2%,3.5%,1 de 3,+1.1%,0.3%
+Solo mercado,Promedio del mercado,2%,51,-4.9%,10.0%,0 de 1,+2.5%,0.7%
+Solo mercado,Promedio del mercado,5%,0,–,–,–,–,–
+Solo mercado,Mejor casa con nombre,0%,1383,+1.1%,2.6%,3 de 8,+1.0%,0.2%
+Solo mercado,Mejor casa con nombre,2%,382,+4.9%,4.6%,2 de 8,+2.7%,0.4%
+Solo mercado,Mejor casa con nombre,5%,24,+6.2%,23.9%,3 de 6,+6.6%,2.9%
+Solo mercado,Máximo de todo el mercado,0%,2541,+0.3%,2.3%,4 de 8,+2.0%,0.1%
+Solo mercado,Máximo de todo el mercado,2%,1066,+6.9%,3.8%,7 de 8,+3.7%,0.3%
+Solo mercado,Máximo de todo el mercado,5%,119,-6.6%,10.7%,3 de 8,+8.0%,0.9%

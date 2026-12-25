@@ -1,0 +1,83 @@
+# ¿Funcionan las señales de valor?
+
+Generado por `python scripts/evaluate_value.py`. No editar a mano.
+
+Simulación sobre los 3040 partidos de prueba (2018/19 a 2025/26), 1 unidad ficticia por señal.
+
+- **Valor de una cuota:** probabilidad × cuota − 1. Se apuesta al resultado con más valor si supera el mínimo.
+- **Mezcla:** promedio ponderado del modelo de la web y del mercado, recalibrado con temperatura. El peso y la temperatura se eligen en cada ventana solo con temporadas de entrenamiento.
+- **Mejor casa con nombre:** la cuota más alta entre las casas que el archivo identifica (Bet365, Bet&Win, etc.), sin Betfair Exchange. **Máximo de todo el mercado:** incluye casas sin identificar; es un límite optimista.
+- **Ventaja sobre el cierre:** cuota tomada × probabilidad de cierre − 1, desde 2019/20. La probabilidad de cierre va sin margen y recalibrada igual que la del mercado. En la mezcla y en el mercado es positiva en buena parte por construcción, porque el valor ya se mide contra ese mismo mercado: ahí no prueba nada. En el modelo solo sí informa: si es negativa, el mercado no se movió hacia sus apuestas.
+- **No incluye** comisiones, impuestos, límites de apuesta ni cuentas cerradas por ganar. No es consejo de apuestas.
+
+## La señal que usa la web (fijada de antemano: mezcla, mejor casa con nombre, valor mínimo 2%)
+
+382 apuestas, ROI +4.9% (error estándar 4.6%), 2 de 8 temporadas en positivo, ventaja sobre el cierre +2.7%.
+
+| Temporada | Señales | Ganancia (unidades) |
+|---|---|---|
+| 2018/19 | 137 | +29.1 |
+| 2019/20 | 188 | -3.7 |
+| 2020/21 | 25 | +4.8 |
+| 2021/22 | 9 | -6.2 |
+| 2022/23 | 7 | -1.6 |
+| 2023/24 | 2 | -0.5 |
+| 2024/25 | 13 | -2.3 |
+| 2025/26 | 1 | -1.0 |
+
+La cantidad de señales depende de las casas que trae el archivo en cada temporada. Desde 2020/21 casi no aparecen, y algunas de las casas que las generaban (por ejemplo Pinnacle) ya no figuran en los próximos partidos.
+
+## Todas las variantes
+
+| Probabilidad | Cuotas | Valor mínimo | Apuestas | ROI | Error estándar | Temporadas en positivo | Ventaja sobre el cierre | Error del cierre |
+|---|---|---|---|---|---|---|---|---|
+| Solo modelo | Promedio del mercado | 0% | 2699 | -6.4% | 3.8% | 2 de 8 | -8.1% | 0.2% |
+| Solo modelo | Promedio del mercado | 2% | 2497 | -6.9% | 4.1% | 2 de 8 | -8.3% | 0.2% |
+| Solo modelo | Promedio del mercado | 5% | 2168 | -6.6% | 4.5% | 2 de 8 | -8.8% | 0.2% |
+| Solo modelo | Mejor casa con nombre | 0% | 2946 | -1.9% | 3.9% | 2 de 8 | -4.0% | 0.2% |
+| Solo modelo | Mejor casa con nombre | 2% | 2771 | -3.3% | 4.1% | 2 de 8 | -4.1% | 0.2% |
+| Solo modelo | Mejor casa con nombre | 5% | 2484 | -2.2% | 4.4% | 2 de 8 | -4.4% | 0.2% |
+| Solo modelo | Máximo de todo el mercado | 0% | 3018 | -0.3% | 4.0% | 2 de 8 | -2.0% | 0.2% |
+| Solo modelo | Máximo de todo el mercado | 2% | 2912 | -0.6% | 4.1% | 2 de 8 | -2.0% | 0.2% |
+| Solo modelo | Máximo de todo el mercado | 5% | 2638 | -0.1% | 4.4% | 2 de 8 | -2.1% | 0.2% |
+| Mezcla modelo y mercado | Promedio del mercado | 0% | 466 | -0.2% | 3.5% | 1 de 3 | +1.1% | 0.3% |
+| Mezcla modelo y mercado | Promedio del mercado | 2% | 51 | -4.9% | 10.0% | 0 de 1 | +2.5% | 0.7% |
+| Mezcla modelo y mercado | Promedio del mercado | 5% | 0 | – | – | – | – | – |
+| Mezcla modelo y mercado | Mejor casa con nombre | 0% | 1383 | +1.1% | 2.6% | 3 de 8 | +1.0% | 0.2% |
+| Mezcla modelo y mercado | Mejor casa con nombre | 2% | 382 | +4.9% | 4.6% | 2 de 8 | +2.7% | 0.4% |
+| Mezcla modelo y mercado | Mejor casa con nombre | 5% | 24 | +6.2% | 23.9% | 3 de 6 | +6.6% | 2.9% |
+| Mezcla modelo y mercado | Máximo de todo el mercado | 0% | 2541 | +0.3% | 2.3% | 4 de 8 | +2.0% | 0.1% |
+| Mezcla modelo y mercado | Máximo de todo el mercado | 2% | 1066 | +6.9% | 3.8% | 7 de 8 | +3.7% | 0.3% |
+| Mezcla modelo y mercado | Máximo de todo el mercado | 5% | 119 | -6.6% | 10.7% | 3 de 8 | +8.0% | 0.9% |
+| Solo mercado | Promedio del mercado | 0% | 466 | -0.2% | 3.5% | 1 de 3 | +1.1% | 0.3% |
+| Solo mercado | Promedio del mercado | 2% | 51 | -4.9% | 10.0% | 0 de 1 | +2.5% | 0.7% |
+| Solo mercado | Promedio del mercado | 5% | 0 | – | – | – | – | – |
+| Solo mercado | Mejor casa con nombre | 0% | 1383 | +1.1% | 2.6% | 3 de 8 | +1.0% | 0.2% |
+| Solo mercado | Mejor casa con nombre | 2% | 382 | +4.9% | 4.6% | 2 de 8 | +2.7% | 0.4% |
+| Solo mercado | Mejor casa con nombre | 5% | 24 | +6.2% | 23.9% | 3 de 6 | +6.6% | 2.9% |
+| Solo mercado | Máximo de todo el mercado | 0% | 2541 | +0.3% | 2.3% | 4 de 8 | +2.0% | 0.1% |
+| Solo mercado | Máximo de todo el mercado | 2% | 1066 | +6.9% | 3.8% | 7 de 8 | +3.7% | 0.3% |
+| Solo mercado | Máximo de todo el mercado | 5% | 119 | -6.6% | 10.7% | 3 de 8 | +8.0% | 0.9% |
+
+## Calidad de cada probabilidad (menos es mejor)
+
+| Probabilidad | Log loss |
+|---|---|
+| Solo modelo | 0.9739 |
+| Mezcla modelo y mercado | 0.9588 |
+| Solo mercado | 0.9588 |
+
+## Elecciones en cada ventana
+
+| Temporada de prueba | Peso del modelo | Temperatura de la mezcla | Temperatura del mercado |
+|---|---|---|---|
+| 2018/19 | 0.00 | 0.90 | 0.90 |
+| 2019/20 | 0.00 | 0.87 | 0.87 |
+| 2020/21 | 0.00 | 0.91 | 0.91 |
+| 2021/22 | 0.00 | 0.95 | 0.95 |
+| 2022/23 | 0.00 | 0.94 | 0.94 |
+| 2023/24 | 0.00 | 0.94 | 0.94 |
+| 2024/25 | 0.00 | 0.93 | 0.93 |
+| 2025/26 | 0.00 | 0.94 | 0.94 |
+
+Con todas las temporadas hasta 2025/26, que es lo que usa la web: peso del modelo 0.00, temperatura 0.951.
