@@ -38,6 +38,7 @@ from sports_predictor.football.predict import (  # noqa: E402
     MATCH_KEY,
     PENALTY,
     fit_goal_model,
+    published_before_kickoff,
     read_history,
     team_strengths,
 )
@@ -64,6 +65,9 @@ def main() -> None:
     season = matches["Season"].iloc[-1]
     history = read_history(args.history)
     history = history[history["published_at"] <= as_of]
+    # Una predicción publicada con el partido ya empezado no cuenta: se excluye y se informa.
+    on_time = published_before_kickoff(history)
+    history, n_late = history[on_time], int((~on_time).sum())
 
     # Predicciones publicadas: las que ya tienen resultado y las que siguen pendientes.
     merged = history.merge(matches[MATCH_KEY + ["FTHG", "FTAG", "FTR"]], on=MATCH_KEY, how="left")
@@ -79,6 +83,7 @@ def main() -> None:
         "upcoming": [_card(row) for row in upcoming.itertuples(index=False)],
         "settled": [_settled_row(row) for row in settled.head(20).itertuples(index=False)],
         "settled_summary": _settled_summary(settled),
+        "n_late": n_late,
         "backtest": backtest,
         "recent": backtest["recent"] if backtest else [],
         "strengths": _strengths(matches, season, as_of),
@@ -115,8 +120,10 @@ def _percent(values) -> list[int]:
 
 
 def _card(row) -> dict:
+    kickoff = getattr(row, "kickoff_utc", None)
+    london = "" if pd.isna(kickoff) else f"{pd.Timestamp(kickoff).tz_convert('Europe/London'):%H:%M}"
     return {
-        "date": _date(row.Date), "home": row.HomeTeam, "away": row.AwayTeam,
+        "date": _date(row.Date), "time": london, "home": row.HomeTeam, "away": row.AwayTeam,
         "model": _percent([row.p_home, row.p_draw, row.p_away]),
         "market": _percent([row.market_home, row.market_draw, row.market_away]),
         "goals_home": f"{row.exp_goals_home:.2f}", "goals_away": f"{row.exp_goals_away:.2f}",
