@@ -38,9 +38,10 @@ BOOKMAKERS = {
 }
 # Mejor cuota entre las casas de BOOKMAKERS. Es más realista que Max*, que incluye casas sin identificar.
 BEST_COLS = ["BestH", "BestD", "BestA"]
+BEST_BOOK_COLS = ["BestBookH", "BestBookD", "BestBookA"]  # qué casa la paga; si empatan, la primera de BOOKMAKERS
 ODDS_COLS = [f"{name}{o}" for name in ODDS_SOURCES for o in "HDA"] + list(OVER_UNDER_SOURCES) + BEST_COLS
 
-CLEAN_COLS = ["Season", "Date", "HomeTeam", "AwayTeam"] + RESULT_COLS + STATS_COLS + ODDS_COLS
+CLEAN_COLS = ["Season", "Date", "HomeTeam", "AwayTeam"] + RESULT_COLS + STATS_COLS + ODDS_COLS + BEST_BOOK_COLS
 
 
 def season_label(path: Path) -> str:
@@ -89,7 +90,9 @@ def load_season(path: Path) -> pd.DataFrame:
 
     for o in "HDA":
         columns = [f"{code}{o}" for code in BOOKMAKERS if {f"{code}H", f"{code}D", f"{code}A"} <= set(raw.columns)]
-        df[f"Best{o}"] = raw[columns].max(axis=1) if columns else float("nan")
+        prices = raw[columns].dropna(how="all") if columns else pd.DataFrame(index=raw.index[:0])
+        df[f"Best{o}"] = prices.max(axis=1)
+        df[f"BestBook{o}"] = prices.idxmax(axis=1).str[:-1].map(BOOKMAKERS) if len(prices) else None
 
     _validate(df, path.name)
     # Orden estable: los partidos del mismo día conservan el orden del archivo.

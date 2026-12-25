@@ -92,3 +92,4 @@ def test_best_odds_use_named_bookmakers_only(tmp_path):
         "E0,16/08/2025,A,B,1,0,H,2.0,3.4,4.0,2.1,3.3,,2.5,3.9,4.9,2.4,3.8,4.8\n", encoding="utf-8")
     df = load_season(tmp_path / "E0_2526.csv")
     assert list(df[["BestH", "BestD", "BestA"]].iloc[0]) == [2.1, 3.4, 4.0]  # ni Max ni Betfair Exchange
+    assert list(df[["BestBookH", "BestBookD", "BestBookA"]].iloc[0]) == ["Bet&Win", "Bet365", "Bet365"]

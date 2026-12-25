@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from sports_predictor.betting import best_value, closing_line_value, flat_bets  # noqa: E402
 from sports_predictor.ensemble import blend, fit_blend_weights, fit_temperature, temperature_scale  # noqa: E402
 from sports_predictor.football.baselines import outcome_index  # noqa: E402
-from sports_predictor.football.data import BEST_COLS, load_matches  # noqa: E402
+from sports_predictor.football.data import BEST_BOOK_COLS, BEST_COLS, load_matches  # noqa: E402
 from sports_predictor.football.poisson import (  # noqa: E402
     outcome_probabilities,
     score_matrices,
@@ -86,7 +86,8 @@ def main() -> None:
     table = pd.DataFrame(rows)
     table.to_csv(ROOT / "reports" / "value_summary.csv", index=False)
 
-    quality = pd.DataFrame([{"Probabilidad": n, "Log loss": log_loss(p[tested], y[tested])} for n, p in probs.items()])
+    quality = pd.DataFrame([{"Probabilidad": n, "Log loss": log_loss(p[tested], y[tested])}
+                            for n, p in {**probs, "Mercado sin recalibrar": market}.items()])
     live_weight, live_temperature = _fit(model[predicted], market[predicted], y[predicted])
     signal = table[(table["Probabilidad"] == BLEND) & (table["Cuotas"] == "Mejor casa con nombre")
                    & (table["Valor mínimo"] == f"{SIGNAL_THRESHOLD:.0%}")].iloc[0]
@@ -96,6 +97,14 @@ def main() -> None:
         {"Temporada": s, "Señales": int((season[tested][bet] == s).sum()),
          "Ganancia (unidades)": f"{profit[season[tested][bet] == s].sum():+.1f}"}
         for s in np.unique(season[tested])
+    ])
+    pick, _ = best_value(probs[BLEND][tested], best)
+    book = matches.loc[tested, BEST_BOOK_COLS].to_numpy()[np.arange(len(pick)), pick][bet]
+    bet_season = season[tested][bet]
+    by_book = pd.DataFrame([
+        {"Casa": b, "Señales": int((book == b).sum()), "Ganancia (unidades)": f"{profit[book == b].sum():+.1f}",
+         "Última temporada con señales": max(bet_season[book == b])}
+        for b in sorted(set(book), key=lambda b: -(book == b).sum())
     ])
     lines = [
         "# ¿Funcionan las señales de valor?",
@@ -119,10 +128,13 @@ def main() -> None:
         f"{signal['Apuestas']} apuestas, ROI {signal['ROI']} (error estándar {signal['Error estándar']}), "
         f"{signal['Temporadas en positivo']} temporadas en positivo, ventaja sobre el cierre {signal['Ventaja sobre el cierre']}.", "",
         _markdown_table(by_season), "",
-        "La cantidad de señales depende de las casas que trae el archivo en cada temporada. Desde 2020/21 casi no aparecen, y "
-        "algunas de las casas que las generaban (por ejemplo Pinnacle) ya no figuran en los próximos partidos.", "",
+        _markdown_table(by_book), "",
+        "La cantidad de señales depende de las casas que trae el archivo en cada temporada, y varias de las que las "
+        "generaban ya no figuran en los próximos partidos.", "",
         "## Todas las variantes", "", _markdown_table(table), "",
         "## Calidad de cada probabilidad (menos es mejor)", "", _markdown_table(quality), "",
+        "La recalibración no mejora por sí sola al mercado. Su efecto práctico es que marca menos señales en cuotas muy "
+        "altas, donde el resultado depende de unos pocos aciertos.", "",
         "## Elecciones en cada ventana", "", _markdown_table(pd.DataFrame(chosen)), "",
         f"Con todas las temporadas hasta {seasons[-1]}, que es lo que usa la web: peso del modelo {live_weight:.2f}, "
         f"temperatura {live_temperature:.3f}.", "",

@@ -25,7 +25,18 @@ Simulación sobre los 3040 partidos de prueba (2018/19 a 2025/26), 1 unidad fict
 | 2024/25 | 13 | -2.3 |
 | 2025/26 | 1 | -1.0 |
 
-La cantidad de señales depende de las casas que trae el archivo en cada temporada. Desde 2020/21 casi no aparecen, y algunas de las casas que las generaban (por ejemplo Pinnacle) ya no figuran en los próximos partidos.
+| Casa | Señales | Ganancia (unidades) | Última temporada con señales |
+|---|---|---|---|
+| Interwetten | 144 | +32.1 | 2022/23 |
+| Pinnacle | 138 | -2.9 | 2022/23 |
+| VC Bet | 34 | -0.3 | 2020/21 |
+| Bet&Win | 33 | -3.4 | 2024/25 |
+| Bet365 | 18 | -5.7 | 2024/25 |
+| 1xBet | 10 | -1.1 | 2024/25 |
+| William Hill | 4 | +0.9 | 2023/24 |
+| BetMGM | 1 | -1.0 | 2025/26 |
+
+La cantidad de señales depende de las casas que trae el archivo en cada temporada, y varias de las que las generaban ya no figuran en los próximos partidos.
 
 ## Todas las variantes
 
@@ -66,6 +77,9 @@ La cantidad de señales depende de las casas que trae el archivo en cada tempora
 | Solo modelo | 0.9739 |
 | Mezcla modelo y mercado | 0.9588 |
 | Solo mercado | 0.9588 |
+| Mercado sin recalibrar | 0.9584 |
+
+La recalibración no mejora por sí sola al mercado. Su efecto práctico es que marca menos señales en cuotas muy altas, donde el resultado depende de unos pocos aciertos.
 
 ## Elecciones en cada ventana
 
